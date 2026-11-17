@@ -41,6 +41,12 @@ USER_AGENT_BROWSER = (
 )
 
 
+# Garmin's watch history only lists activities whose FIT device serial differs
+# from the watch's own unit ID (verified: MyWhoosh app uses this ID). Stamping
+# the real serial makes the watch ignore the activity (it shows in Connect only).
+UPLOAD_DEVICE_SERIAL = 3443663310
+
+
 @dataclass
 class GarminUploadResult:
     success: bool
@@ -52,7 +58,7 @@ class GarminUploadResult:
 class GarminDeviceProfile:
     display_name: str = "Venu 4 - 45mm"
     product_id: int = 4643
-    serial_number: int = 3618122150
+    serial_number: int = UPLOAD_DEVICE_SERIAL
     software_version: int = 1832
     part_number: str = "006-B4643-00"
 
@@ -119,7 +125,7 @@ class GarminSyncClient:
                 self.device_profile = GarminDeviceProfile(
                     display_name=str(data.get("display_name", "Venu 4 - 45mm")),
                     product_id=int(data.get("product_id", 4606)),
-                    serial_number=int(data.get("serial_number", 12345678)),
+                    serial_number=UPLOAD_DEVICE_SERIAL,
                     software_version=int(data.get("software_version", 1000)),
                     part_number=str(data.get("part_number", "")),
                 )
@@ -240,7 +246,7 @@ class GarminSyncClient:
                 self.device_profile = GarminDeviceProfile(
                     display_name=disp,
                     product_id=prod_id,
-                    serial_number=serial_int,
+                    serial_number=UPLOAD_DEVICE_SERIAL,
                     software_version=sw_ver,
                     part_number=part_num or f"006-B{prod_id:04d}-00",
                 )

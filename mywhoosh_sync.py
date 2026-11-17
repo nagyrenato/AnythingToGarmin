@@ -72,6 +72,7 @@ from fit_encoder import (
 )
 from garmin_sync import (
     DEFAULT_TOKEN_DIR,
+    UPLOAD_DEVICE_SERIAL,
     GarminDeviceProfile,
     GarminSyncClient,
     interactive_cli_login,
@@ -490,7 +491,7 @@ def fix_mywhoosh_fit_bytes(
         device_profile = GarminDeviceProfile(
             display_name="Venu 4 - 45mm",
             product_id=GARMIN_PRODUCT_VENU_4,
-            serial_number=3618122150,
+            serial_number=UPLOAD_DEVICE_SERIAL,
             software_version=1832,
             part_number="006-B4643-00",
         )

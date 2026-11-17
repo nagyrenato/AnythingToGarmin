@@ -113,7 +113,7 @@ class WalkSessionSummary:
     sport: int = SPORT_WALKING
     sub_sport: int = SUB_SPORT_VIRTUAL_ACTIVITY
     garmin_product_id: int = GARMIN_PRODUCT_VENU_4
-    garmin_serial_number: int = 3618122150
+    garmin_serial_number: int = 3443663310
     garmin_software_version: int = 1832
     samples: List[WalkRecordSample] = field(default_factory=list)
 
