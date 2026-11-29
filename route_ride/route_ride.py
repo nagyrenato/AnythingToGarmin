@@ -773,7 +773,7 @@ def solve_cycling_speed_mps(
             g = 9.80665
             f_grav = -total_mass_kg * g * (math.sin(theta) + crr * math.cos(theta))
             if f_grav > 0:
-                return min(12.8, math.sqrt(f_grav / (0.5 * rho * cda)))  # max ~46 km/h coasting
+                return min(16.0, math.sqrt(f_grav / (0.5 * rho * cda)))  # max ~58 km/h coasting
         return 0.0
 
     theta = math.atan(max(-20.0, min(25.0, eff_grade)) / 100.0)
@@ -795,7 +795,7 @@ def solve_cycling_speed_mps(
             lo = mid
         else:
             hi = mid
-    return max(0.4, min(14.5, 0.5 * (lo + hi)))  # max ~52 km/h on steep descents
+    return max(0.4, min(18.0, 0.5 * (lo + hi)))  # max ~65 km/h on extreme mountain descents
 
 
 def compute_cycling_kcal_per_s(
