@@ -698,7 +698,9 @@ def parse_gpx_to_route(gpx_text: str, fallback_name: str = "Imported GPX") -> Ro
                 for child in el:
                     if local_tag(child.tag) == "ele" and child.text:
                         try:
-                            ele_val = float(child.text.strip())
+                            val = float(child.text.strip())
+                            if math.isfinite(val):
+                                ele_val = val
                         except ValueError:
                             pass
                         break
@@ -831,6 +833,7 @@ def estimate_walk_kcal_per_s(
     weight_kg: float = 85.0,
     hr_bpm: Optional[int] = None,
     height_cm: float = 188.0,
+    running: bool = False,
 ) -> float:
     if speed_kmh < 0.2:
         return 0.0
@@ -838,7 +841,7 @@ def estimate_walk_kcal_per_s(
     v_m_min = (speed_kmh * 1000.0) / 60.0
     grade = max(0.0, incline_pct / 100.0)
     # ACSM walking/running VO2 (mL/kg/min)
-    vo2 = (0.2 * v_m_min + 0.9 * v_m_min * grade) if speed_kmh >= 7.5 else (0.1 * v_m_min + 1.8 * v_m_min * grade)
+    vo2 = (0.2 * v_m_min + 0.9 * v_m_min * grade) if (running or speed_kmh >= 7.5) else (0.1 * v_m_min + 1.8 * v_m_min * grade)
     net_kcal_s = (vo2 * weight_kg / 200.0) / 60.0
     if hr_bpm is not None and 55 <= hr_bpm <= 220:
         expected_hr = 68.0 + speed_kmh * 8.5 + max(0.0, incline_pct) * 2.5
@@ -1376,20 +1379,39 @@ class BikeHrBleManager:
             )
 
     def _auto_connect(self) -> None:
-        # 1. Auto-connect Bike/Trainer
+        # 1. Auto-connect Equipment matched to active mode (bike / walk / row)
         if not self.bike_path and not self.bike_connecting:
-            pref = self.ctrl.settings.get("preferred_bike", "").strip().upper()
+            mode = self.ctrl.activity_mode
+            pref = self.ctrl.settings.get("preferred_bike", "").strip().upper() if mode == "bike" else ""
             best: Optional[DiscoveredBleDevice] = None
             for dev in self.devices.values():
-                if dev.path == self.hr_path:
+                if dev.path == self.hr_path or dev.is_venu_match:
                     continue
-                if pref and (pref in dev.name.upper() or pref == dev.address.upper()):
+                up = dev.name.upper()
+                if pref and (pref in up or pref == dev.address.upper()):
                     best = dev
                     break
-                if not pref and dev.is_bike_candidate and not dev.is_venu_match:
-                    best = dev
-                    if FTMS_SERVICE_UUID in dev.uuids or "DOMYOS" in dev.name.upper():
-                        break
+                if mode == "bike":
+                    if ("ROW" in up or "TREADMILL" in up or "WALK" in up):
+                        continue
+                    if any(h in up for h in BIKE_NAME_HINTS) or FTMS_SERVICE_UUID in dev.uuids:
+                        best = dev
+                        if "BIKE" in up or "DOMYOS" in up:
+                            break
+                elif mode == "walk":
+                    if ("BIKE" in up or "ROW" in up):
+                        continue
+                    if any(h in up for h in TREADMILL_NAME_HINTS):
+                        best = dev
+                        if "TREADMILL" in up or "WALK" in up or "PAD" in up:
+                            break
+                elif mode == "row":
+                    if ("BIKE" in up or "TREADMILL" in up or "WALK" in up):
+                        continue
+                    if any(h in up for h in ROWER_NAME_HINTS):
+                        best = dev
+                        if "ROW" in up or "DOMYOS" in up:
+                            break
             if best:
                 self.connect_bike(best.path)
 
@@ -1552,12 +1574,18 @@ class BikeHrBleManager:
             self.bike_gatt_ready = True
             self.ctrl.bike_connected = True
             self.ctrl.bike_status = f"Connected ({self.ctrl.bike_name})"
+            # C4: Reset cached resistance write state so reconnected bike immediately receives target level
+            self._last_sent_level = -1
+            self._last_sent_grade = -999.0
+            self._last_write_ts = 0.0
             # Request FTMS control or send Domyos init
             if self.ftms_cp_path:
                 self._write_ftms(bytes([0x00]))  # Request Control
                 GLib.timeout_add(300, lambda: (self._write_ftms(bytes([0x07])), False)[1])
             if self.prop_write_path:
                 self._send_domyos_init()
+            if self.ctrl.activity_mode == "bike":
+                GLib.timeout_add(700, lambda: (self.ctrl._recompute_target_resistance(force_ble=True), False)[1])
         except Exception as exc:
             self.ctrl.bike_status = f"GATT error: {str(exc)[:60]}"
         return False
@@ -1614,8 +1642,15 @@ class BikeHrBleManager:
         # Calm 4.0s minimum interval between automatic motor adjustments (manual +/- uses force=True)
         if not force and (now - self._last_write_ts) < 4.0:
             return
-        if not force and target_level == self._last_sent_level and abs(grade_pct - self._last_sent_grade) < 0.6:
-            return
+        mode = self.ctrl.settings.get("resistance_mode", "level")
+        use_sim = self.ftms_cp_path is not None and (
+            mode == "sim" or (mode == "auto" and self.ctrl.bike_tel.supports_sim_mode)
+        )
+        if not force:
+            if use_sim and abs(grade_pct - self._last_sent_grade) < 0.6:
+                return
+            if not use_sim and target_level == self._last_sent_level:
+                return
         self._last_write_ts = now
         self._last_sent_level = target_level
         self._last_sent_grade = grade_pct
@@ -1746,8 +1781,11 @@ class BikeHrBleManager:
                     self.bus.get_object(BLUEZ_SERVICE_NAME, p_str), GATT_CHRC_IFACE
                 )
                 if uuid == HR_MEASUREMENT_UUID:
-                    chrc.StartNotify()
-                    found_hr = True
+                    try:
+                        chrc.StartNotify()
+                        found_hr = True
+                    except Exception:
+                        return True  # M10: retry on transient BlueZ InProgress / Failed
                 elif uuid == BATTERY_LEVEL_UUID:
                     try:
                         val = bytes(chrc.ReadValue({}))
@@ -1776,6 +1814,9 @@ class BikeHrBleManager:
                 self.bike_path = None
                 self.bike_connecting = False
                 self.bike_gatt_ready = False
+                self._last_sent_level = -1
+                self._last_sent_grade = -999.0
+                self._last_write_ts = 0.0
                 self.ctrl.bike_connected = False
                 self.ctrl.bike_status = "Equipment disconnected (scanning...)"
             elif p_str == self.hr_path:
@@ -1793,6 +1834,9 @@ class BikeHrBleManager:
                 if p_str == self.bike_path:
                     self.bike_path = None
                     self.bike_gatt_ready = False
+                    self._last_sent_level = -1
+                    self._last_sent_grade = -999.0
+                    self._last_write_ts = 0.0
                     self.ctrl.bike_connected = False
                     self.ctrl.bike_status = "Bike disconnected (scanning...)"
                 elif p_str == self.hr_path:
@@ -1846,9 +1890,10 @@ class BikeHrBleManager:
             if len(self._rx_partial) < 26:
                 return
             frame = self._rx_partial[:26]
-            self._rx_partial = self._rx_partial[26:]
             if (sum(frame[:25]) & 0xFF) != frame[25]:
+                self._rx_partial = self._rx_partial[1:]  # m7: drop 1 byte to resync stream
                 continue
+            self._rx_partial = self._rx_partial[26:]
             self.ctrl.bike_tel.protocol_used = "Domyos UART (0xF0 0xBC)"
             self.ctrl.bike_tel.last_packet_ts = time.time()
             # Domyos telemetry: bytes [6..7] speed (0.1 km/h), [9] rpm/spm, [14] resistance
@@ -2034,6 +2079,7 @@ class RideController:
         self._lap_start_kcal: float = 0.0
         self._lap_start_asc: float = 0.0
         self._lap_start_desc: float = 0.0
+        self._lap_start_work_j: float = 0.0
         self._next_auto_lap_m: float = float(self.settings["auto_lap_km"]) * 1000.0
 
         self.last_fit_path: Optional[str] = None
@@ -2197,8 +2243,11 @@ class RideController:
 
     def shutdown(self) -> None:
         self._running = False
-        # Auto-save active workout if stopped via Ctrl+C / SIGTERM
+        stop_belt = False
+        # Auto-save active workout if stopped via Ctrl+C / SIGTERM / SIGHUP
         with self.lock:
+            if self.activity_mode == "walk" and self.ride_state in ("RIDING", "PAUSED"):
+                stop_belt = True
             active_len = len(self.samples) if self.activity_mode == "bike" else len(self.walk_samples)
             if self.ride_state in ("RIDING", "PAUSED") and active_len >= 5:
                 try:
@@ -2215,14 +2264,17 @@ class RideController:
                     print(f"[AUTO-SAVE] Preserved active workout on exit: {saved}")
                 except Exception as exc:
                     print(f"[AUTO-SAVE] Failed to save on exit: {exc}")
+        if stop_belt:
+            self.ble.send_treadmill_stop()
+            time.sleep(0.15)  # allow GLib idle write to flush before disconnecting
         self.ble.stop()
 
     def set_activity_mode(self, mode: str) -> Dict[str, Any]:
         if mode not in ("bike", "walk", "row"):
             return {"ok": False, "error": "Invalid mode"}
         with self.lock:
-            if self.ride_state == "RIDING":
-                return {"ok": False, "error": "Stop or pause the active workout before switching mode"}
+            if self.ride_state in ("RIDING", "PAUSED"):
+                return {"ok": False, "error": "Finish or stop the active workout before switching mode"}
             self.activity_mode = mode
             self.ride_state = "IDLE"
             self.speed_kmh = 0.0
@@ -2269,6 +2321,8 @@ class RideController:
 
     def set_route(self, route: RouteModel) -> None:
         with self.lock:
+            if self.ride_state in ("RIDING", "PAUSED"):
+                raise RuntimeError("Stop the active ride before loading a new route")
             self.route = route
             self.route_dist_m = 0.0
             self.manual_offset = 0
@@ -2333,6 +2387,7 @@ class RideController:
                     self._lap_start_kcal = 0.0
                     self._lap_start_asc = 0.0
                     self._lap_start_desc = 0.0
+                    self._lap_start_work_j = 0.0
                     auto_km = float(self.settings.get("auto_lap_km", 0.0))
                     self._next_auto_lap_m = auto_km * 1000.0 if auto_km > 0 else 1e12
                     self.last_event = f"Ride started: {self.route.name}"
@@ -2395,7 +2450,7 @@ class RideController:
                 avg_power=int(round(sum(pwrs) / len(pwrs))) if pwrs else None,
                 max_power=max(pwrs) if pwrs else None,
                 normalized_power=compute_normalized_power(pwrs),
-                total_work_joules=int(round(sum(pwrs))) if pwrs else 0,
+                total_work_joules=max(0, int(round(self.session_work_j - self._lap_start_work_j))),
                 lap_trigger=trigger,
             )
         )
@@ -2406,6 +2461,7 @@ class RideController:
         self._lap_start_kcal = self.session_calories_kcal
         self._lap_start_asc = self.session_ascent_m
         self._lap_start_desc = self.session_descent_m
+        self._lap_start_work_j = self.session_work_j
 
     def manual_lap(self) -> Dict[str, Any]:
         with self.lock:
@@ -2415,6 +2471,9 @@ class RideController:
             return {"ok": True, "laps": len(self.laps)}
 
     def stop_and_save(self, upload_to_garmin: bool = True) -> Dict[str, Any]:
+        # M4: Resolve Garmin watch profile outside self.lock so network latency never stalls SSE/HTTP
+        if upload_to_garmin and self.garmin.is_authenticated:
+            self.garmin.resolve_garmin_watch_profile()
         with self.lock:
             if self.ride_state not in ("RIDING", "PAUSED"):
                 return {"ok": False, "message": "No active workout to save"}
@@ -2426,7 +2485,6 @@ class RideController:
                 self._close_lap(trigger=7)
             self.ride_state = "FINISHED"
 
-            self.garmin.resolve_garmin_watch_profile()
             if mode == "bike":
                 summary, act_name = self._build_session_summary(now)
                 fit_path = save_cycling_fit_file(summary, ACTIVITIES_DIR)
@@ -2588,8 +2646,8 @@ class RideController:
                 if (fresh and self.walk_tel.native_power_watts is not None)
                 else estimate_treadmill_watts(self.speed_kmh, incline, weight_kg)
             )
-            if (now - self.hr_last_ts) > 8.0 and not self.hr_connected:
-                self.hr_bpm = self.walk_tel.treadmill_hr_bpm
+            if (now - self.hr_last_ts) > 10.0:
+                self.hr_bpm = self.walk_tel.treadmill_hr_bpm if fresh else None
 
         self.grade_pct = self.walk_target_incline_pct
         self.cadence_rpm = self.walk_cadence_spm
@@ -2605,7 +2663,10 @@ class RideController:
                 self.session_ascent_m += ds * (self.walk_target_incline_pct / 100.0)
             self.walk_steps_total += (self.walk_cadence_spm / 60.0) * dt
             self.session_calories_kcal += (
-                estimate_walk_kcal_per_s(self.speed_kmh, self.walk_target_incline_pct, weight_kg, self.hr_bpm, height_cm) * dt
+                estimate_walk_kcal_per_s(
+                    self.speed_kmh, self.walk_target_incline_pct, weight_kg, self.hr_bpm, height_cm, running=is_run
+                )
+                * dt
             )
             rec_sec = int(self.session_timer_s)
             if rec_sec > self._last_record_sec:
@@ -2681,8 +2742,8 @@ class RideController:
                 self.power_watts = 0
                 self.row_split_500m_s = None
                 self.speed_kmh = 0.0
-            if (now - self.hr_last_ts) > 8.0 and not self.hr_connected:
-                self.hr_bpm = self.row_tel.rower_hr_bpm
+            if (now - self.hr_last_ts) > 10.0:
+                self.hr_bpm = self.row_tel.rower_hr_bpm if fresh else None
 
         self.cadence_rpm = self.row_spm
         self.target_level = self.row_level
@@ -2727,10 +2788,14 @@ class RideController:
             self.session_elapsed_s = now - self.session_start_ts
 
     def _physics_loop(self) -> None:
-        dt = 0.2
+        tick = 0.2
+        dt = tick
         sim_phase = 0.0
+        last_t = time.monotonic()
         while self._running:
             t0 = time.monotonic()
+            dt = max(0.05, min(0.5, t0 - last_t))  # real elapsed time (no timer drift)
+            last_t = t0
             skip_bike = False
             try:
               with self.lock:
@@ -2788,9 +2853,9 @@ class RideController:
                             self.power_watts = 0
                             self.cadence_rpm = 0
 
-                        # Stale HR check (keep Garmin watch HR primary; fallback to bike HR only if watch disconnected)
-                        if (now - self.hr_last_ts) > 8.0 and not self.hr_connected:
-                            self.hr_bpm = self.bike_tel.bike_hr_bpm
+                        # Stale HR check (M9: expire stale watch HR after 10s even if BlueZ stays connected)
+                        if (now - self.hr_last_ts) > 10.0:
+                            self.hr_bpm = self.bike_tel.bike_hr_bpm if fresh_bike else None
 
                     # 2. Auto-resistance from current route grade
                     self._recompute_target_resistance(force_ble=False)
@@ -2872,7 +2937,7 @@ class RideController:
                                     altitude_m=self.elev_m,
                                     grade_pct=self.grade_pct,
                                     heart_rate_bpm=self.hr_bpm,
-                                    cadence_rpm=self.cadence_rpm if self.cadence_rpm > 0 else None,
+                                    cadence_rpm=self.cadence_rpm if (self.bike_connected or self.simulation_mode) else None,
                                     power_watts=self.power_watts,
                                     resistance_level=self.bike_tel.resistance_level or self.target_level,
                                     calories_kcal=int(round(self.session_calories_kcal)),
@@ -2892,7 +2957,7 @@ class RideController:
               self._broadcast_sse(payload)
             except Exception:
                 traceback.print_exc()  # never let one bad tick kill the physics thread
-            sleep_s = dt - (time.monotonic() - t0)
+            sleep_s = tick - (time.monotonic() - t0)
             if sleep_s > 0.01:
                 time.sleep(sleep_s)
 
@@ -3020,7 +3085,28 @@ def make_handler(controller: RideController):
             raw = self.rfile.read(length)
             return json.loads(raw.decode("utf-8"))
 
+        def _check_local_origin(self, require_json: bool = False) -> bool:
+            # M6: Block DNS rebinding & cross-site CSRF from other browser tabs
+            host = (self.headers.get("Host") or "").split(":")[0].lower()
+            if host not in ("127.0.0.1", "localhost", ""):
+                self._send_json({"ok": False, "error": "Forbidden host"}, status=403)
+                return False
+            origin = (self.headers.get("Origin") or "").strip()
+            if origin:
+                p = urllib.parse.urlparse(origin)
+                if p.scheme != "http" or (p.hostname or "").lower() not in ("127.0.0.1", "localhost"):
+                    self._send_json({"ok": False, "error": "Forbidden origin"}, status=403)
+                    return False
+            if require_json:
+                ctype = (self.headers.get("Content-Type") or "").lower()
+                if "application/json" not in ctype:
+                    self._send_json({"ok": False, "error": "Content-Type must be application/json"}, status=415)
+                    return False
+            return True
+
         def do_GET(self) -> None:
+            if not self._check_local_origin(require_json=False):
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             qs = urllib.parse.parse_qs(parsed.query)
@@ -3125,6 +3211,8 @@ def make_handler(controller: RideController):
             self._send_json({"error": "Not found"}, status=404)
 
         def do_POST(self) -> None:
+            if not self._check_local_origin(require_json=True):
+                return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
             try:
@@ -3426,6 +3514,8 @@ def main() -> int:
 
     signal.signal(signal.SIGINT, _handle_sig)
     signal.signal(signal.SIGTERM, _handle_sig)
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, _handle_sig)
 
     try:
         server.serve_forever()

@@ -830,11 +830,11 @@ function initMap() {
     if (routeData) renderRouteOnMap(routeData, true);
   });
 
-  // Let user freely adjust 3D Chase zoom with mouse wheel without snapping back
+  // Let user freely adjust 3D Chase zoom with mouse wheel or trackpad without snapping back
   map.on('wheel', (e) => {
     if (activityMode === 'bike' && cameraMode === '3d' && lastTel && lastTel.ride_state === 'RIDING') {
       e.preventDefault();
-      const step = e.originalEvent.deltaY > 0 ? -0.35 : 0.35;
+      const step = Math.max(-0.4, Math.min(0.4, -e.originalEvent.deltaY * 0.0025));
       chaseZoom = Math.max(14.0, Math.min(19.0, chaseZoom + step));
     }
   });
@@ -1423,8 +1423,6 @@ async function switchActivityMode(mode) {
 async function walkSpeed(delta) { await apiPost('/api/walk/speed', { delta }); }
 async function walkIncline(delta) { await apiPost('/api/walk/incline', { delta }); }
 async function setWalkSport(sport) { await apiPost('/api/walk/sport', { sport }); }
-async function rowLevel(delta) { await apiPost('/api/row/level', { delta }); }
-async function rowLevelSet(level) { await apiPost('/api/row/level', { level }); }
 
 function showRideSummary(res) {
   const s = res.summary || {};
@@ -1773,7 +1771,12 @@ async function refreshBleList() {
     for (const d of items) {
       const div = document.createElement('div');
       div.className = 'list-item' + (d.connected ? ' connected' : '');
-      div.innerHTML = `<span>${d.name}</span><span style="color:var(--muted)">${d.rssi ?? ''} ${d.connected ? '✓' : 'Connect'}</span>`;
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = d.name;
+      const metaSpan = document.createElement('span');
+      metaSpan.style.color = 'var(--muted)';
+      metaSpan.textContent = `${d.rssi ?? ''} ${d.connected ? '✓' : 'Connect'}`.trim();
+      div.append(nameSpan, metaSpan);
       div.onclick = async () => {
         await apiPost('/api/ble/connect', { role, path: d.path });
         showToast(`Connecting to ${d.name}...`);
@@ -1852,7 +1855,11 @@ window.addEventListener('keydown', (e) => {
 
 // Bootstrap
 async function boot() {
-  initMap();
+  try {
+    if (typeof maplibregl !== 'undefined') initMap();
+  } catch (e) {
+    console.warn('Map unavailable offline; Walk/Row still work:', e);
+  }
   const init = await (await fetch('/api/state')).json();
   if (init.debug_mode) {
     document.getElementById('btnDemoRoute').style.display = '';

@@ -954,9 +954,10 @@ def encode_cycling_fit_bytes(session: CyclingSessionSummary) -> bytes:
         else:
             hr_byte = UINT8_INVALID
 
-        if sample.cadence_rpm is not None and 0 < sample.cadence_rpm <= 254:
+        if sample.cadence_rpm is not None and 0 <= sample.cadence_rpm <= 254:
             cad_byte = int(round(sample.cadence_rpm))
-            cad_values.append(cad_byte)
+            if cad_byte > 0:  # averages exclude coasting zeros; record keeps the 0
+                cad_values.append(cad_byte)
         else:
             cad_byte = UINT8_INVALID
 
@@ -1095,7 +1096,7 @@ def encode_cycling_fit_bytes(session: CyclingSessionSummary) -> bytes:
         (7, 4, FIT_UINT32),    # total_elapsed_time (ms)
         (8, 4, FIT_UINT32),    # total_timer_time (ms)
         (9, 4, FIT_UINT32),    # total_distance (cm)
-        (42, 4, FIT_UINT32),   # total_work (J)
+        (41, 4, FIT_UINT32),   # total_work (J)
         (110, 4, FIT_UINT32),  # enhanced_avg_speed (mm/s)
         (111, 4, FIT_UINT32),  # enhanced_max_speed (mm/s)
         (254, 2, FIT_UINT16),  # message_index
