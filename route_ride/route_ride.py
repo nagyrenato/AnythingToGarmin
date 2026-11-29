@@ -751,6 +751,17 @@ def parse_gpx_to_route(gpx_text: str, fallback_name: str = "Imported GPX") -> Ro
 # ---------------------------------------------------------------------------
 # Cycling Physics & Physiological Models
 # ---------------------------------------------------------------------------
+def effective_cycling_grade_pct(grade_pct: float) -> float:
+    """
+    Applies realistic piecewise downhill damping: true 1.0x gravity on all climbs
+    and gentle false flats (down to -3%), tapering to 0.50x beyond -3% to reflect
+    upright cornering/braking on steeper winding descents.
+    """
+    if grade_pct >= -3.0:
+        return grade_pct
+    return -3.0 + (grade_pct + 3.0) * 0.50
+
+
 def solve_cycling_speed_mps(
     power_watts: float,
     grade_pct: float,
@@ -761,25 +772,20 @@ def solve_cycling_speed_mps(
 ) -> float:
     """
     Solves outdoor cycling steady-state speed (m/s) from power (W) and grade (%)
-    calibrated to match MyWhoosh / real-world road hoods aerodynamics (188cm/85kg).
+    calibrated to Martin et al. (1998) for a 188cm/85kg casual rider on the hoods.
     """
     eff_power = max(0.0, power_watts) * 0.97  # ~3% drivetrain loss
-    # Real-world roads have corners/upright braking on descents -> dampen negative grade assist
-    eff_grade = grade_pct * 0.62 if grade_pct < 0.0 else grade_pct
-    if eff_power <= 1.0:
-        # Coasting downhill
-        if eff_grade < -1.0:
-            theta = math.atan(eff_grade / 100.0)
-            g = 9.80665
-            f_grav = -total_mass_kg * g * (math.sin(theta) + crr * math.cos(theta))
-            if f_grav > 0:
-                return min(16.0, math.sqrt(f_grav / (0.5 * rho * cda)))  # max ~58 km/h coasting
-        return 0.0
-
-    theta = math.atan(max(-20.0, min(25.0, eff_grade)) / 100.0)
+    eff_grade = max(-20.0, min(25.0, effective_cycling_grade_pct(grade_pct)))
+    theta = math.atan(eff_grade / 100.0)
     g = 9.80665
     f_roll_grav = total_mass_kg * g * (math.sin(theta) + crr * math.cos(theta))
     k_aero = 0.5 * rho * cda
+
+    if eff_power <= 1.0:
+        # Coasting downhill whenever gravity overcomes rolling resistance (eff_grade < -0.5%)
+        if f_roll_grav < 0.0:
+            return min(16.0, math.sqrt(-f_roll_grav / k_aero))  # max ~57.6 km/h coasting
+        return 0.0
 
     # Globally convergent bisection on the strictly increasing branch past any local minimum
     lo = 0.0
@@ -795,7 +801,53 @@ def solve_cycling_speed_mps(
             lo = mid
         else:
             hi = mid
-    return max(0.4, min(18.0, 0.5 * (lo + hi)))  # max ~65 km/h on extreme mountain descents
+    return max(0.4, min(18.0, 0.5 * (lo + hi)))  # max ~64.8 km/h on extreme mountain descents
+
+
+def step_cycling_speed_mps(
+    cur_v_mps: float,
+    power_watts: float,
+    grade_pct: float,
+    dt: float,
+    total_mass_kg: float = 93.5,
+    crr: float = 0.005,
+    cda: float = 0.43,
+    rho: float = 1.225,
+) -> float:
+    """
+    Advances cycling speed (m/s) over dt via Newtonian force integration:
+      m_eff * dv/dt = F_drive - F_grav - F_roll - F_aero
+    Converges to the exact same steady-state speeds as solve_cycling_speed_mps()
+    while conserving kinetic/potential energy during starts, rollers, and coasting.
+    """
+    eff_power = max(0.0, power_watts) * 0.97  # ~3% drivetrain loss
+    eff_grade = max(-20.0, min(25.0, effective_cycling_grade_pct(grade_pct)))
+    theta = math.atan(eff_grade / 100.0)
+    g = 9.80665
+    f_grav = total_mass_kg * g * math.sin(theta)
+    f_roll_mag = total_mass_kg * g * crr * math.cos(theta)
+    k_aero = 0.5 * rho * cda
+    m_eff = total_mass_kg + 1.45  # +1.45 kg wheel rotational inertia (Martin et al. 1998)
+    v_cap = 18.0 if eff_power > 1.0 else 16.0
+
+    v = max(0.0, cur_v_mps)
+    substeps = 4
+    sub_dt = dt / substeps
+    for _ in range(substeps):
+        f_drive = min(240.0, eff_power / max(v, 0.25)) if eff_power > 1.0 else 0.0
+        if v <= 0.01 and (f_drive - f_grav) <= f_roll_mag:
+            v = 0.0
+            continue
+        f_net = f_drive - f_grav - f_roll_mag - k_aero * (v * v)
+        v_next = max(0.0, v + (f_net / m_eff) * sub_dt)
+        if v_next > v_cap:
+            # Smooth soft braking if transitioning from pedaling cap (18 m/s) to coasting cap (16 m/s)
+            v_next = max(v_cap, v - 2.0 * sub_dt) if v > v_cap else v_cap
+        v = v_next
+
+    if eff_power <= 1.0 and v < 0.15 and (f_grav + f_roll_mag) >= 0.0:
+        return 0.0
+    return v
 
 
 def compute_cycling_kcal_per_s(
@@ -2053,6 +2105,8 @@ class RideController:
         self.speed_kmh: float = 0.0
         self.power_watts: int = 0
         self.cadence_rpm: int = 0
+        self._last_native_power_w: int = 0
+        self._last_native_power_ts: float = 0.0
         self.target_level: int = int(self.settings["base_level"])
         self.manual_offset: int = 0
         self.effective_grade_pct: float = 0.0
@@ -2368,6 +2422,8 @@ class RideController:
                 self.laps = []
                 self.pause_events = []
                 self._last_record_sec = -1
+                self._last_native_power_w = 0
+                self._last_native_power_ts = 0.0
                 self.walk_steps_total = 0.0
                 self.row_strokes_total = 0.0
                 self.row_best_split_500m_s = None
@@ -2835,18 +2891,28 @@ class RideController:
                         fresh_bike = (now - self.bike_tel.last_packet_ts) < 4.0
                         if fresh_bike:
                             self.cadence_rpm = int(round(self.bike_tel.cadence_rpm))
-                            if self.bike_tel.power_watts is not None and (
-                                self.bike_tel.power_watts > 0 or self.cadence_rpm < 15
+                            native_p = self.bike_tel.power_watts
+                            if native_p is not None and native_p > 0:
+                                self.power_watts = int(native_p)
+                                self._last_native_power_w = self.power_watts
+                                self._last_native_power_ts = now
+                            elif native_p is not None and self.cadence_rpm < 15:
+                                self.power_watts = 0
+                            elif (
+                                native_p is not None
+                                and self._last_native_power_w > 0
+                                and (now - self._last_native_power_ts) <= 2.0
                             ):
-                                self.power_watts = int(self.bike_tel.power_watts)
+                                # Hold last valid native power across brief 0W BLE dropouts while pedaling
+                                self.power_watts = self._last_native_power_w
                             elif self.cadence_rpm > 0:
-                                # Calibrated Domyos 1..32 power curve (also covers transient 0W packets while pedaling)
+                                # Calibrated Domyos Bike 900 1..32 curve (fallback when native power unavailable)
                                 lvl = self.bike_tel.resistance_level or self.target_level
                                 max_lvl = max(15.0, float(self.settings.get("max_level", 32)))
                                 lvl_frac = max(0.0, min(1.2, lvl / max_lvl))
                                 rpm_ratio = self.cadence_rpm / 80.0
-                                base_w = 30.0 + lvl_frac * 280.0
-                                self.power_watts = int(round(base_w * (0.7 * rpm_ratio + 0.3 * (rpm_ratio ** 1.6))))
+                                base_w = 35.0 + 170.0 * lvl_frac + 420.0 * (lvl_frac ** 2)
+                                self.power_watts = int(round(base_w * (rpm_ratio ** 1.2)))
                             else:
                                 self.power_watts = 0
                         else:
@@ -2865,22 +2931,26 @@ class RideController:
                         total_mass = float(self.settings.get("weight_kg", 85.0)) + float(
                             self.settings.get("bike_weight_kg", 8.5)
                         )
-                        # Real cycling momentum/inertia (smooth acceleration & coasting instead of instant jumps)
-                        if self.power_watts > 0 or self.grade_pct < -1.0:
-                            target_v = solve_cycling_speed_mps(
-                                float(self.power_watts), self.grade_pct, total_mass_kg=total_mass
-                            )
-                        elif not self.simulation_mode and self.bike_tel.inst_speed_kmh > 0.5 and self.cadence_rpm > 0:
-                            target_v = self.bike_tel.inst_speed_kmh / 3.6
-                        else:
-                            target_v = 0.0
-
                         cur_v = self.speed_kmh / 3.6
-                        # Time constant ~3.5s accelerating, ~5.0s coasting/decelerating (matches real bike inertia)
-                        tau = 3.5 if target_v > cur_v else 5.0
-                        v_mps = cur_v + (target_v - cur_v) * (1.0 - math.exp(-dt / tau))
-                        if v_mps < 0.15 and target_v == 0.0:
-                            v_mps = 0.0
+                        if (
+                            self.power_watts == 0
+                            and not self.simulation_mode
+                            and self.bike_tel.inst_speed_kmh > 0.5
+                            and self.cadence_rpm > 0
+                        ):
+                            # Rare fallback for speed-only BLE bikes without power or resistance
+                            target_v = self.bike_tel.inst_speed_kmh / 3.6
+                            tau = 3.5 if target_v > cur_v else 5.0
+                            v_mps = cur_v + (target_v - cur_v) * (1.0 - math.exp(-dt / tau))
+                        else:
+                            # True Newtonian F = m_eff * a integration (energy-conserving inertia & coasting)
+                            v_mps = step_cycling_speed_mps(
+                                cur_v,
+                                float(self.power_watts),
+                                self.grade_pct,
+                                dt,
+                                total_mass_kg=total_mass,
+                            )
 
                         self.speed_kmh = v_mps * 3.6
                         ds = v_mps * dt

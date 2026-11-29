@@ -863,10 +863,14 @@ function initMap() {
 function solveCyclingSpeedMpsJs(powerW, gradePct, totalMassKg = 93.5) {
   const crr = 0.005, cda = 0.43, rho = 1.225, g = 9.80665;
   const effP = Math.max(0, powerW) * 0.97;
-  const effGrade = gradePct < 0 ? gradePct * 0.62 : gradePct;
-  const theta = Math.atan(Math.max(-20, Math.min(25, effGrade)) / 100);
+  const rawEffGrade = gradePct < -3 ? -3 + (gradePct + 3) * 0.5 : gradePct;
+  const effGrade = Math.max(-20, Math.min(25, rawEffGrade));
+  const theta = Math.atan(effGrade / 100);
   const fRollGrav = totalMassKg * g * (Math.sin(theta) + crr * Math.cos(theta));
   const kAero = 0.5 * rho * cda;
+  if (effP <= 1.0) {
+    return fRollGrav < 0 ? Math.min(16.0, Math.sqrt(-fRollGrav / kAero)) : 0.0;
+  }
   let lo = fRollGrav < 0 ? Math.sqrt(-fRollGrav / (3 * kAero)) : 0;
   let hi = Math.max(lo + 1, 25);
   while ((kAero * hi * hi * hi + fRollGrav * hi - effP) < 0 && hi < 40) hi *= 1.5;
@@ -875,7 +879,7 @@ function solveCyclingSpeedMpsJs(powerW, gradePct, totalMassKg = 93.5) {
     if ((kAero * mid * mid * mid + fRollGrav * mid - effP) < 0) lo = mid;
     else hi = mid;
   }
-  return Math.max(0.8, Math.min(18.0, 0.5 * (lo + hi)));
+  return Math.max(0.4, Math.min(18.0, 0.5 * (lo + hi)));
 }
 
 function estimateRouteTimeSec(fromDistM = 0, ftpRatio = 0.75) {
@@ -892,7 +896,8 @@ function estimateRouteTimeSec(fromDistM = 0, ftpRatio = 0.75) {
     const segStart = Math.max(d0, fromDistM);
     const ds = d1 - segStart;
     if (ds <= 0) continue;
-    const v = solveCyclingSpeedMpsJs(powerW, pts[i].g || 0, totalMass);
+    const segGrade = 0.5 * ((pts[i].g || 0) + (pts[i + 1].g || 0));
+    const v = solveCyclingSpeedMpsJs(powerW, segGrade, totalMass);
     totalSec += ds / v;
   }
   return totalSec;
