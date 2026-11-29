@@ -34,6 +34,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import urllib.parse
 import webbrowser
 import xml.etree.ElementTree as ET
@@ -1605,6 +1606,8 @@ class BikeHrBleManager:
 
     def apply_auto_resistance(self, grade_pct: float, target_level: int, force: bool = False) -> None:
         """Pushes grade (FTMS 0x11) or discrete resistance level (FTMS 0x04 / Domyos 0xF0 0xAD)."""
+        if self.ctrl.activity_mode != "bike":
+            return  # never write resistance to the rower / treadmill
         if not self.bike_gatt_ready or self.ctrl.simulation_mode or not self.mainloop:
             return
         now = time.time()
@@ -1658,28 +1661,24 @@ class BikeHrBleManager:
         GLib.idle_add(lambda: (self._write_ftms(bytes([0x08, 0x01])), False)[1])
 
     def send_treadmill_speed(self, speed_kmh: float) -> None:
+        if self.ctrl.activity_mode != "walk":
+            return
         if not self.bike_gatt_ready or self.ctrl.simulation_mode or not self.mainloop:
             return
         raw_spd = max(0, min(65534, int(round(speed_kmh * 100.0))))
         GLib.idle_add(lambda: (self._write_ftms(bytes([0x00])), self._write_ftms(struct.pack("<BH", 0x02, raw_spd)), False)[2])
 
     def send_treadmill_incline(self, incline_pct: float) -> None:
+        if self.ctrl.activity_mode != "walk":
+            return
         if not self.bike_gatt_ready or self.ctrl.simulation_mode or not self.mainloop:
             return
         raw_inc = max(-32767, min(32766, int(round(incline_pct * 10.0))))
         GLib.idle_add(lambda: (self._write_ftms(bytes([0x00])), self._write_ftms(struct.pack("<Bh", 0x03, raw_inc)), False)[2])
 
     def send_rower_level(self, level: int) -> None:
-        if not self.bike_gatt_ready or self.ctrl.simulation_mode or not self.mainloop:
-            return
-        clamped = max(1, min(15, int(level)))
-        def _do():
-            if self.prop_write_path:
-                self._write_domyos_frame(build_domyos_23byte_ad_frame(clamped))
-            if self.ftms_cp_path:
-                self._write_ftms(bytes([0x04, clamped]))
-            return False
-        GLib.idle_add(_do)
+        """Rower resistance is strictly read-only: intentionally a no-op."""
+        return
 
     # --- Heart Rate Watch (0x180D) ---
     def connect_hr(self, device_path: str) -> None:
@@ -1890,6 +1889,35 @@ class BikeHrBleManager:
 # ---------------------------------------------------------------------------
 # Main Ride Controller (State, Auto-Resistance, Recording, FIT & Garmin)
 # ---------------------------------------------------------------------------
+_SETTING_RULES = {
+    "weight_kg": (float, 30.0, 250.0), "bike_weight_kg": (float, 3.0, 40.0),
+    "height_cm": (float, 100.0, 250.0), "ftp_watts": (int, 50, 600),
+    "max_hr_bpm": (int, 100, 230), "difficulty_pct": (float, 0.0, 200.0),
+    "base_level": (int, 1, 32), "grade_sensitivity": (float, 0.0, 5.0),
+    "min_level": (int, 1, 32), "max_level": (int, 1, 32), "auto_lap_km": (float, 0.0, 200.0),
+}
+_SETTING_ENUMS = {"sport_mode": ("virtual", "road"), "resistance_mode": ("level", "auto", "sim")}
+
+
+def _validate_setting(key: str, value: Any) -> Tuple[bool, Any]:
+    """Type-check and clamp a setting; returns (ok, cleaned_value)."""
+    try:
+        if key in _SETTING_ENUMS:
+            return (str(value) in _SETTING_ENUMS[key]), str(value)
+        if key in _SETTING_RULES:
+            typ, lo, hi = _SETTING_RULES[key]
+            v = float(value)
+            if not math.isfinite(v):
+                return False, None
+            v = max(lo, min(hi, v))
+            return True, (int(round(v)) if typ is int else v)
+        if key in ("preferred_bike", "preferred_hr"):
+            return True, str(value)[:60]
+    except (TypeError, ValueError):
+        pass
+    return False, None
+
+
 class RideController:
     def __init__(
         self,
@@ -2031,7 +2059,10 @@ class RideController:
                 with open(CONFIG_PATH, "r", encoding="utf-8") as f:
                     saved = json.load(f)
                 if isinstance(saved, dict):
-                    self.settings.update(saved)
+                    for k, v in saved.items():
+                        ok, val = _validate_setting(k, v)
+                        if ok:
+                            self.settings[k] = val
             except Exception:
                 pass
 
@@ -2234,10 +2265,7 @@ class RideController:
         with self.lock:
             target = int(level) if level is not None else self.row_level + int(delta or 0)
             target = max(1, min(self.row_max_level, target))
-            self.row_level = target
-            self.ble.send_rower_level(target)
-            self.last_event = f"Rower resistance: Lvl {target}/{self.row_max_level}"
-            return {"ok": True, "row_level": target}
+            return {"ok": False, "error": "Rower resistance is read-only (set it on the rower)", "row_level": self.row_level}
 
     def set_route(self, route: RouteModel) -> None:
         with self.lock:
@@ -2471,7 +2499,8 @@ class RideController:
                 self.manual_offset = 0
             else:
                 self.manual_offset = max(-31, min(31, self.manual_offset + int(delta)))
-            self._recompute_target_resistance(force_ble=True)
+            if self.activity_mode == "bike":
+                self._recompute_target_resistance(force_ble=True)
             self.last_event = f"Resistance offset: {self.manual_offset:+d} (Target Lvl {self.target_level})"
             return {"ok": True, "manual_offset": self.manual_offset, "target_level": self.target_level}
 
@@ -2495,9 +2524,11 @@ class RideController:
                 "preferred_hr",
             ):
                 if k in patch:
-                    self.settings[k] = patch[k]
+                    ok, val = _validate_setting(k, patch[k])
+                    if ok:
+                        self.settings[k] = val
             self._save_config()
-            self._recompute_target_resistance(force_ble=True)
+            self._recompute_target_resistance(force_ble=(self.activity_mode == "bike"))
             return {"ok": True, "settings": self.settings}
 
     def _recompute_target_resistance(self, force_ble: bool = False) -> None:
@@ -2700,171 +2731,167 @@ class RideController:
         sim_phase = 0.0
         while self._running:
             t0 = time.monotonic()
-            with self.lock:
+            skip_bike = False
+            try:
+              with self.lock:
                 now = time.time()
                 sim_phase += dt
 
-                if self.activity_mode == "walk":
-                    self._tick_walk_mode(now, dt, sim_phase)
-                    payload = self.get_telemetry_snapshot()
-                    self._broadcast_sse(payload)
-                    sleep_s = dt - (time.monotonic() - t0)
-                    if sleep_s > 0.01:
-                        time.sleep(sleep_s)
-                    continue
-                if self.activity_mode == "row":
-                    self._tick_row_mode(now, dt, sim_phase)
-                    payload = self.get_telemetry_snapshot()
-                    self._broadcast_sse(payload)
-                    sleep_s = dt - (time.monotonic() - t0)
-                    if sleep_s > 0.01:
-                        time.sleep(sleep_s)
-                    continue
-
-                # 1. Read telemetry (Simulation vs Real BLE)
-                if self.simulation_mode:
-                    if self.ride_state == "RIDING":
-                        # Simulated rider pushes harder on climbs, spins faster on flats
-                        climb_boost = max(0.0, self.grade_pct) * 9.0
-                        self.power_watts = int(
-                            max(85, min(360, 195 + climb_boost + 14.0 * math.sin(sim_phase * 0.4)))
-                        )
-                        self.cadence_rpm = int(
-                            max(62, min(102, 86 - max(0.0, self.grade_pct) * 1.6 + 3.0 * math.cos(sim_phase * 0.7)))
-                        )
-                        target_hr = 128 + (self.power_watts - 140) * 0.24
-                        prev_hr = self.hr_bpm if self.hr_bpm is not None else 120
-                        self.hr_bpm = int(round(prev_hr + (target_hr - prev_hr) * 0.06))
+                if self.activity_mode in ("walk", "row"):
+                    if self.activity_mode == "walk":
+                        self._tick_walk_mode(now, dt, sim_phase)
                     else:
-                        self.power_watts = 0
-                        self.cadence_rpm = 0
-                        if self.hr_bpm is None:
-                            self.hr_bpm = 72
-                else:
-                    # Live BLE Bike
-                    fresh_bike = (now - self.bike_tel.last_packet_ts) < 4.0
-                    if fresh_bike:
-                        self.cadence_rpm = int(round(self.bike_tel.cadence_rpm))
-                        if self.bike_tel.power_watts is not None and (
-                            self.bike_tel.power_watts > 0 or self.cadence_rpm < 15
-                        ):
-                            self.power_watts = int(self.bike_tel.power_watts)
-                        elif self.cadence_rpm > 0:
-                            # Calibrated Domyos 1..32 power curve (also covers transient 0W packets while pedaling)
-                            lvl = self.bike_tel.resistance_level or self.target_level
-                            max_lvl = max(15.0, float(self.settings.get("max_level", 32)))
-                            lvl_frac = max(0.0, min(1.2, lvl / max_lvl))
-                            rpm_ratio = self.cadence_rpm / 80.0
-                            base_w = 30.0 + lvl_frac * 280.0
-                            self.power_watts = int(round(base_w * (0.7 * rpm_ratio + 0.3 * (rpm_ratio ** 1.6))))
+                        self._tick_row_mode(now, dt, sim_phase)
+                    payload = self.get_telemetry_snapshot()
+                    skip_bike = True
+
+                if not skip_bike:
+                    # 1. Read telemetry (Simulation vs Real BLE)
+                    if self.simulation_mode:
+                        if self.ride_state == "RIDING":
+                            # Simulated rider pushes harder on climbs, spins faster on flats
+                            climb_boost = max(0.0, self.grade_pct) * 9.0
+                            self.power_watts = int(
+                                max(85, min(360, 195 + climb_boost + 14.0 * math.sin(sim_phase * 0.4)))
+                            )
+                            self.cadence_rpm = int(
+                                max(62, min(102, 86 - max(0.0, self.grade_pct) * 1.6 + 3.0 * math.cos(sim_phase * 0.7)))
+                            )
+                            target_hr = 128 + (self.power_watts - 140) * 0.24
+                            prev_hr = self.hr_bpm if self.hr_bpm is not None else 120
+                            self.hr_bpm = int(round(prev_hr + (target_hr - prev_hr) * 0.06))
                         else:
                             self.power_watts = 0
+                            self.cadence_rpm = 0
+                            if self.hr_bpm is None:
+                                self.hr_bpm = 72
                     else:
-                        self.power_watts = 0
-                        self.cadence_rpm = 0
-
-                    # Stale HR check (keep Garmin watch HR primary; fallback to bike HR only if watch disconnected)
-                    if (now - self.hr_last_ts) > 8.0 and not self.hr_connected:
-                        self.hr_bpm = self.bike_tel.bike_hr_bpm
-
-                # 2. Auto-resistance from current route grade
-                self._recompute_target_resistance(force_ble=False)
-
-                # 3. Advance position along route when RIDING
-                if self.ride_state == "RIDING":
-                    total_mass = float(self.settings.get("weight_kg", 85.0)) + float(
-                        self.settings.get("bike_weight_kg", 8.5)
-                    )
-                    # Real cycling momentum/inertia (smooth acceleration & coasting instead of instant jumps)
-                    if self.power_watts > 0 or self.grade_pct < -1.0:
-                        target_v = solve_cycling_speed_mps(
-                            float(self.power_watts), self.grade_pct, total_mass_kg=total_mass
-                        )
-                    elif not self.simulation_mode and self.bike_tel.inst_speed_kmh > 0.5 and self.cadence_rpm > 0:
-                        target_v = self.bike_tel.inst_speed_kmh / 3.6
-                    else:
-                        target_v = 0.0
-
-                    cur_v = self.speed_kmh / 3.6
-                    # Time constant ~3.5s accelerating, ~5.0s coasting/decelerating (matches real bike inertia)
-                    tau = 3.5 if target_v > cur_v else 5.0
-                    v_mps = cur_v + (target_v - cur_v) * (1.0 - math.exp(-dt / tau))
-                    if v_mps < 0.15 and target_v == 0.0:
-                        v_mps = 0.0
-
-                    self.speed_kmh = v_mps * 3.6
-                    ds = v_mps * dt
-                    self.session_elapsed_s = now - self.session_start_ts
-                    self.session_timer_s += dt
-                    self.session_distance_m += ds
-                    self.session_work_j += self.power_watts * dt
-                    self.session_calories_kcal += (
-                        compute_cycling_kcal_per_s(
-                            float(self.power_watts),
-                            self.hr_bpm,
-                            weight_kg=float(self.settings.get("weight_kg", 85.0)),
-                            height_cm=float(self.settings.get("height_cm", 188.0)),
-                        )
-                        * dt
-                    )
-
-                    # Advance along route (loop around if route finishes so ride continues smoothly)
-                    if self.route and self.route.total_distance_m > 1.0:
-                        self.route_dist_m += ds
-                        if self.route_dist_m >= self.route.total_distance_m:
-                            self.route_dist_m = self.route_dist_m % self.route.total_distance_m
-                            self.last_event = "Completed route loop — continuing!"
-
-                        self.lat, self.lon, self.elev_m, self.bearing_deg, self.grade_pct = (
-                            self.route.sample_at_distance(self.route_dist_m)
-                        )
-                    de = self.elev_m - self._last_elev_m
-                    if abs(de) < 50.0:  # ignore wrap-around jump
-                        if de > 0:
-                            self.session_ascent_m += de
+                        # Live BLE Bike
+                        fresh_bike = (now - self.bike_tel.last_packet_ts) < 4.0
+                        if fresh_bike:
+                            self.cadence_rpm = int(round(self.bike_tel.cadence_rpm))
+                            if self.bike_tel.power_watts is not None and (
+                                self.bike_tel.power_watts > 0 or self.cadence_rpm < 15
+                            ):
+                                self.power_watts = int(self.bike_tel.power_watts)
+                            elif self.cadence_rpm > 0:
+                                # Calibrated Domyos 1..32 power curve (also covers transient 0W packets while pedaling)
+                                lvl = self.bike_tel.resistance_level or self.target_level
+                                max_lvl = max(15.0, float(self.settings.get("max_level", 32)))
+                                lvl_frac = max(0.0, min(1.2, lvl / max_lvl))
+                                rpm_ratio = self.cadence_rpm / 80.0
+                                base_w = 30.0 + lvl_frac * 280.0
+                                self.power_watts = int(round(base_w * (0.7 * rpm_ratio + 0.3 * (rpm_ratio ** 1.6))))
+                            else:
+                                self.power_watts = 0
                         else:
-                            self.session_descent_m += -de
-                    self._last_elev_m = self.elev_m
+                            self.power_watts = 0
+                            self.cadence_rpm = 0
 
-                    # Auto-lap check
-                    if self.session_distance_m >= self._next_auto_lap_m:
-                        self._close_lap(trigger=2)  # distance lap
-                        auto_km = float(self.settings.get("auto_lap_km", 5.0))
-                        self._next_auto_lap_m += max(0.5, auto_km) * 1000.0
+                        # Stale HR check (keep Garmin watch HR primary; fallback to bike HR only if watch disconnected)
+                        if (now - self.hr_last_ts) > 8.0 and not self.hr_connected:
+                            self.hr_bpm = self.bike_tel.bike_hr_bpm
 
-                    # Record 1 Hz FIT sample
-                    rec_sec = int(self.session_timer_s)
-                    if rec_sec > self._last_record_sec:
-                        self._last_record_sec = rec_sec
-                        self.samples.append(
-                            CyclingRecordSample(
-                                unix_timestamp=now,
-                                elapsed_s=self.session_timer_s,
-                                speed_kmh=self.speed_kmh,
-                                distance_m=self.session_distance_m,
-                                latitude_deg=self.lat,
-                                longitude_deg=self.lon,
-                                altitude_m=self.elev_m,
-                                grade_pct=self.grade_pct,
-                                heart_rate_bpm=self.hr_bpm,
-                                cadence_rpm=self.cadence_rpm if self.cadence_rpm > 0 else None,
-                                power_watts=self.power_watts,
-                                resistance_level=self.bike_tel.resistance_level or self.target_level,
-                                calories_kcal=int(round(self.session_calories_kcal)),
-                            )
+                    # 2. Auto-resistance from current route grade
+                    self._recompute_target_resistance(force_ble=False)
+
+                    # 3. Advance position along route when RIDING
+                    if self.ride_state == "RIDING":
+                        total_mass = float(self.settings.get("weight_kg", 85.0)) + float(
+                            self.settings.get("bike_weight_kg", 8.5)
                         )
-                        if (now - self._last_checkpoint_ts) >= CHECKPOINT_INTERVAL_S and len(self.samples) >= 5:
-                            self._last_checkpoint_ts = now
-                            self._write_checkpoint_fit()
-                elif self.ride_state == "PAUSED":
-                    self.speed_kmh = 0.0
-                    self.session_elapsed_s = now - self.session_start_ts
-                else:
-                    self.speed_kmh = 0.0
+                        # Real cycling momentum/inertia (smooth acceleration & coasting instead of instant jumps)
+                        if self.power_watts > 0 or self.grade_pct < -1.0:
+                            target_v = solve_cycling_speed_mps(
+                                float(self.power_watts), self.grade_pct, total_mass_kg=total_mass
+                            )
+                        elif not self.simulation_mode and self.bike_tel.inst_speed_kmh > 0.5 and self.cadence_rpm > 0:
+                            target_v = self.bike_tel.inst_speed_kmh / 3.6
+                        else:
+                            target_v = 0.0
 
-                payload = self.get_telemetry_snapshot()
+                        cur_v = self.speed_kmh / 3.6
+                        # Time constant ~3.5s accelerating, ~5.0s coasting/decelerating (matches real bike inertia)
+                        tau = 3.5 if target_v > cur_v else 5.0
+                        v_mps = cur_v + (target_v - cur_v) * (1.0 - math.exp(-dt / tau))
+                        if v_mps < 0.15 and target_v == 0.0:
+                            v_mps = 0.0
 
-            self._broadcast_sse(payload)
+                        self.speed_kmh = v_mps * 3.6
+                        ds = v_mps * dt
+                        self.session_elapsed_s = now - self.session_start_ts
+                        self.session_timer_s += dt
+                        self.session_distance_m += ds
+                        self.session_work_j += self.power_watts * dt
+                        self.session_calories_kcal += (
+                            compute_cycling_kcal_per_s(
+                                float(self.power_watts),
+                                self.hr_bpm,
+                                weight_kg=float(self.settings.get("weight_kg", 85.0)),
+                                height_cm=float(self.settings.get("height_cm", 188.0)),
+                            )
+                            * dt
+                        )
+
+                        # Advance along route (loop around if route finishes so ride continues smoothly)
+                        if self.route and self.route.total_distance_m > 1.0:
+                            self.route_dist_m += ds
+                            if self.route_dist_m >= self.route.total_distance_m:
+                                self.route_dist_m = self.route_dist_m % self.route.total_distance_m
+                                self.last_event = "Completed route loop — continuing!"
+
+                            self.lat, self.lon, self.elev_m, self.bearing_deg, self.grade_pct = (
+                                self.route.sample_at_distance(self.route_dist_m)
+                            )
+                        de = self.elev_m - self._last_elev_m
+                        if abs(de) < 50.0:  # ignore wrap-around jump
+                            if de > 0:
+                                self.session_ascent_m += de
+                            else:
+                                self.session_descent_m += -de
+                        self._last_elev_m = self.elev_m
+
+                        # Auto-lap check
+                        if self.session_distance_m >= self._next_auto_lap_m:
+                            self._close_lap(trigger=2)  # distance lap
+                            auto_km = float(self.settings.get("auto_lap_km", 5.0))
+                            self._next_auto_lap_m += max(0.5, auto_km) * 1000.0
+
+                        # Record 1 Hz FIT sample
+                        rec_sec = int(self.session_timer_s)
+                        if rec_sec > self._last_record_sec:
+                            self._last_record_sec = rec_sec
+                            self.samples.append(
+                                CyclingRecordSample(
+                                    unix_timestamp=now,
+                                    elapsed_s=self.session_timer_s,
+                                    speed_kmh=self.speed_kmh,
+                                    distance_m=self.session_distance_m,
+                                    latitude_deg=self.lat,
+                                    longitude_deg=self.lon,
+                                    altitude_m=self.elev_m,
+                                    grade_pct=self.grade_pct,
+                                    heart_rate_bpm=self.hr_bpm,
+                                    cadence_rpm=self.cadence_rpm if self.cadence_rpm > 0 else None,
+                                    power_watts=self.power_watts,
+                                    resistance_level=self.bike_tel.resistance_level or self.target_level,
+                                    calories_kcal=int(round(self.session_calories_kcal)),
+                                )
+                            )
+                            if (now - self._last_checkpoint_ts) >= CHECKPOINT_INTERVAL_S and len(self.samples) >= 5:
+                                self._last_checkpoint_ts = now
+                                self._write_checkpoint_fit()
+                    elif self.ride_state == "PAUSED":
+                        self.speed_kmh = 0.0
+                        self.session_elapsed_s = now - self.session_start_ts
+                    else:
+                        self.speed_kmh = 0.0
+
+                    payload = self.get_telemetry_snapshot()
+
+              self._broadcast_sse(payload)
+            except Exception:
+                traceback.print_exc()  # never let one bad tick kill the physics thread
             sleep_s = dt - (time.monotonic() - t0)
             if sleep_s > 0.01:
                 time.sleep(sleep_s)
