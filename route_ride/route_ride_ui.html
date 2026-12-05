@@ -561,7 +561,12 @@
     <div class="dash-card">
       <span class="lbl">Distance</span>
       <span class="big"><span id="wDist">0.00</span><span class="unit">km</span></span>
-      <span class="sub" id="wTime">00:00</span>
+      <span class="sub" id="wTime">Active 00:00</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Elapsed Time</span>
+      <span class="big" id="wElapsed">00:00</span>
+      <span class="sub" id="wElapsedSub">Active 00:00</span>
     </div>
     <div class="dash-card">
       <span class="lbl">Steps & Cadence</span>
@@ -622,7 +627,12 @@
     <div class="dash-card">
       <span class="lbl">Distance</span>
       <span class="big"><span id="rDist">0</span><span class="unit">m</span></span>
-      <span class="sub" id="rTime">00:00</span>
+      <span class="sub" id="rTime">Active 00:00</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Elapsed Time</span>
+      <span class="big" id="rElapsed">00:00</span>
+      <span class="sub" id="rElapsedSub">Active 00:00</span>
     </div>
     <div class="dash-card">
       <span class="lbl">Projected & Calories</span>
@@ -1305,7 +1315,9 @@ function applyTelemetry(t) {
     document.getElementById('wElev').textContent = `↑${Math.round(t.ascent_m || 0)} m climb`;
     document.getElementById('wHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
     document.getElementById('wDist').textContent = (t.distance_m / 1000).toFixed(2);
-    document.getElementById('wTime').textContent = fmtTime(t.timer_s);
+    document.getElementById('wTime').textContent = `Active ${fmtTime(t.timer_s)}`;
+    document.getElementById('wElapsed').textContent = fmtTime(t.elapsed_s);
+    document.getElementById('wElapsedSub').textContent = `Active ${fmtTime(t.timer_s)}`;
     document.getElementById('wSteps').textContent = t.walk_steps || 0;
     document.getElementById('wCad').textContent = `${t.walk_cadence_spm || 0} spm`;
     document.getElementById('wKcal').textContent = t.calories_kcal || 0;
@@ -1323,7 +1335,9 @@ function applyTelemetry(t) {
     document.getElementById('rStrokes').textContent = `${t.row_strokes || 0} strokes · ${(t.row_dist_per_stroke_m ?? 0).toFixed(1)} m/str`;
     document.getElementById('rHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
     document.getElementById('rDist').textContent = Math.round(t.distance_m || 0);
-    document.getElementById('rTime').textContent = fmtTime(t.timer_s);
+    document.getElementById('rTime').textContent = `Active ${fmtTime(t.timer_s)}`;
+    document.getElementById('rElapsed').textContent = fmtTime(t.elapsed_s);
+    document.getElementById('rElapsedSub').textContent = `Active ${fmtTime(t.timer_s)}`;
     document.getElementById('rKcal').textContent = t.calories_kcal || 0;
     const projSplit = t.row_avg_split_500m_s || t.row_split_500m_s;
     document.getElementById('rProj').textContent = projSplit

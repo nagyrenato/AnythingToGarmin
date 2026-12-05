@@ -2334,6 +2334,19 @@ class RideController:
             self.speed_kmh = 0.0
             self.power_watts = 0
             self.cadence_rpm = 0
+            self.session_elapsed_s = 0.0
+            self.session_timer_s = 0.0
+            self.session_distance_m = 0.0
+            self.session_calories_kcal = 0.0
+            self.session_ascent_m = 0.0
+            self.session_descent_m = 0.0
+            self.session_work_j = 0.0
+            self.walk_steps_total = 0.0
+            self.walk_cadence_spm = 0
+            self.row_spm = 0
+            self.row_strokes_total = 0.0
+            self.row_split_500m_s = None
+            self.row_best_split_500m_s = None
             self.last_event = f"Switched mode to {mode.upper()}"
             return {"ok": True, "activity_mode": self.activity_mode}
 
