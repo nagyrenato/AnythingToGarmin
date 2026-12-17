@@ -124,9 +124,9 @@ class GarminSyncClient:
                     data = json.load(f)
                 self.device_profile = GarminDeviceProfile(
                     display_name=str(data.get("display_name", "Venu 4 - 45mm")),
-                    product_id=int(data.get("product_id", 4606)),
+                    product_id=int(data.get("product_id", 4643)),
                     serial_number=UPLOAD_DEVICE_SERIAL,
-                    software_version=int(data.get("software_version", 1000)),
+                    software_version=int(data.get("software_version", 1832)),
                     part_number=str(data.get("part_number", "")),
                 )
             except Exception:

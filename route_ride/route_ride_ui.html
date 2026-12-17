@@ -67,11 +67,18 @@
   .metric:last-child { border-right: none; }
   .metric .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); display: flex; align-items: center; gap: 5px; }
   .metric .val { font-family: var(--mono); font-size: 20px; font-weight: 700; line-height: 1.15; }
+  .metric .sub { font-family: var(--mono); font-size: 10px; color: var(--muted); line-height: 1.15; margin-top: 1px; white-space: nowrap; }
   .metric .unit { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .metric.clickable { cursor: pointer; border-radius: 6px; transition: background 0.15s; }
+  .metric.clickable:hover { background: rgba(255,255,255,0.06); }
   .zone-badge {
     display: inline-block; font-family: var(--mono); font-size: 9px; font-weight: 700;
     padding: 1px 5px; border-radius: 999px; letter-spacing: 0.03em;
     background: rgba(148,163,184,0.18); color: var(--muted);
+  }
+  .smooth-badge {
+    display: inline-block; font-family: var(--mono); font-size: 9px; font-weight: 600;
+    padding: 1px 4px; border-radius: 4px; background: rgba(56,189,248,0.16); color: var(--accent);
   }
 
   .res-ctrl { display: flex; align-items: center; gap: 4px; }
@@ -302,6 +309,59 @@
   .ctrl-group .tag { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-right: 4px; }
   .ctrl-val { font-family: var(--mono); font-size: 18px; font-weight: 700; min-width: 72px; text-align: center; }
 
+  /* Live Session Charts (Walk / Row Dashboards) */
+  .chart-card {
+    width: 100%; max-width: 980px;
+    background: rgba(17, 24, 39, 0.78); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 14px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .chart-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .chart-legend { display: flex; align-items: center; gap: 12px; font-size: 11px; color: var(--muted); }
+  .chart-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend-sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  .chart-ranges { display: inline-flex; gap: 3px; }
+  .chart-range-btn {
+    border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: var(--muted);
+    padding: 2px 7px; border-radius: 6px; font-size: 10px; font-weight: 600; cursor: pointer;
+  }
+  .chart-range-btn.active { background: rgba(56,189,248,0.22); border-color: var(--accent); color: var(--text); }
+  .chart-canvas { width: 100%; height: 132px; display: block; border-radius: 6px; }
+
+  /* Activity History List & Sync Badges */
+  .hist-filters { display: flex; gap: 4px; flex-wrap: wrap; }
+  .hist-list { display: flex; flex-direction: column; gap: 6px; flex: 1; overflow-y: auto; max-height: none; }
+  .hist-item {
+    display: flex; flex-direction: column; gap: 4px;
+    padding: 8px 9px; border-radius: 8px;
+    background: rgba(255,255,255,0.05); border: 1px solid var(--border); font-size: 12px;
+  }
+  .hist-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .hist-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .hist-meta { font-family: var(--mono); font-size: 11px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; }
+  .hist-actions { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 2px; }
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px;
+    border-radius: 999px; letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .badge.ok { background: rgba(34,197,94,0.18); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+  .badge.warn { background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid rgba(245,158,11,0.35); }
+  .badge.muted { background: rgba(148,163,184,0.15); color: var(--muted); border: 1px solid rgba(148,163,184,0.25); }
+  .badge.sport { background: rgba(56,189,248,0.16); color: #7dd3fc; }
+  .tab-badge {
+    display: inline-block; min-width: 15px; padding: 0 4px; margin-left: 3px;
+    border-radius: 999px; background: var(--amber); color: #090d14;
+    font-size: 10px; font-weight: 800; line-height: 15px; text-align: center;
+  }
+  .pill.awake-on { border-color: rgba(34,197,94,0.45); color: #bbf7d0; }
+  .pref-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 11px; color: var(--muted); padding: 3px 6px;
+    border-radius: 6px; background: rgba(255,255,255,0.03);
+  }
+
   /* 3D Virtual-World Cyclist Marker */
   .rider-marker {
     width: 44px; height: 48px;
@@ -327,9 +387,15 @@
       <span class="lbl">Speed</span>
       <span class="val"><span id="mSpeed">0.0</span><span class="unit">km/h</span></span>
     </div>
-    <div class="metric" id="metricPower">
-      <span class="lbl">Power <span class="zone-badge" id="zPower">--</span></span>
+    <div class="metric clickable" id="metricPower" onclick="cyclePowerSmoothing()" title="Click to toggle Power smoothing (3s / 10s / 1s)">
+      <span class="lbl">Power <span class="smooth-badge" id="pSmoothLbl">3s</span> <span class="zone-badge" id="zPower">--</span></span>
       <span class="val" id="mPowerWrap"><span id="mPower">0</span><span class="unit">W</span></span>
+      <span class="sub" id="mPowerSub">0.00 W/kg · Avg 0W</span>
+    </div>
+    <div class="metric" id="metricNp" title="Live Normalized Power, Intensity Factor & Training Stress Score">
+      <span class="lbl">NP / TSS</span>
+      <span class="val"><span id="mNp">--</span><span class="unit">W</span></span>
+      <span class="sub" id="mTssSub">IF -- · TSS --</span>
     </div>
     <div class="metric">
       <span class="lbl">Cadence</span>
@@ -372,9 +438,10 @@
     <button class="pill" onclick="openDrawer('devices')" title="Garmin Watch HR Status">
       <span class="dot" id="dotHr"></span><span id="lblHr">Watch HR</span>
     </button>
-    <button class="pill" id="pillGarmin" onclick="openDrawer('devices')" title="Garmin Connect Account">
+    <button class="pill" id="pillGarmin" onclick="openDrawer('history')" title="Garmin Connect Account & Sync Queue">
       <span class="dot" id="dotGarmin"></span><span id="lblGarmin">Garmin</span>
     </button>
+    <span class="pill" id="pillWake" style="display:none;cursor:default;" title="Screen Wake-Lock Active">☀ Awake</span>
     <button class="pill" id="btnFullscreen" onclick="toggleFullscreen()" title="Toggle Fullscreen (F)">⛶</button>
     <button class="pill" onclick="toggleDrawer()" id="btnSetup">☰ Setup</button>
   </div>
@@ -383,8 +450,9 @@
 <!-- Collapsible Setup Drawer -->
 <aside class="drawer" id="drawer">
   <div class="tabs">
-    <button class="tab active" id="tabRoute" onclick="switchTab('route')">Route Builder</button>
-    <button class="tab" id="tabDevices" onclick="switchTab('devices')">Bike, HR & FIT</button>
+    <button class="tab active" id="tabRoute" onclick="switchTab('route')">Route</button>
+    <button class="tab" id="tabDevices" onclick="switchTab('devices')">Devices & Fit</button>
+    <button class="tab" id="tabHistory" onclick="switchTab('history')">History<span class="tab-badge" id="histBadge" style="display:none;">0</span></button>
   </div>
 
   <!-- Route Builder Tab -->
@@ -460,10 +528,31 @@
         <button class="btn sm" style="flex:0 0 auto;" onclick="scanBle()">Scan</button>
       </div>
       <button class="btn sm" id="btnSimToggle" style="display:none;" onclick="toggleSim()">Toggle Simulation Mode</button>
-      <span class="hint" id="bleBikeStatus">Bike: —</span>
+      <span class="hint" id="bleBikeStatus">Equipment: —</span>
+      <div class="pref-row" id="prefEqRow" style="display:none;">
+        <span id="prefEqLbl">★ Saved: —</span>
+        <button class="res-btn" style="width:18px;height:18px;font-size:10px;" onclick="clearPreferredBle('bike')" title="Forget saved device for this mode">✕</button>
+      </div>
       <div class="list" id="listBikes"></div>
       <span class="hint" id="bleHrStatus">Garmin Watch HR: —</span>
+      <div class="pref-row" id="prefHrRow" style="display:none;">
+        <span id="prefHrLbl">★ Saved HR: —</span>
+        <button class="res-btn" style="width:18px;height:18px;font-size:10px;" onclick="clearPreferredBle('hr')" title="Forget saved HR watch">✕</button>
+      </div>
       <div class="list" id="listHrs"></div>
+    </div>
+
+    <div class="section">
+      <span class="section-title">Hands-Free Automation</span>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="setAutoStart" checked onchange="saveSettings()" /> Auto-Start</label>
+        <label class="check"><input type="checkbox" id="setAutoPause" checked onchange="saveSettings()" /> Auto-Pause</label>
+      </div>
+      <div class="row">
+        <label class="field">Auto-Pause Delay (s)
+          <input type="number" id="setAutoPauseDelay" value="8" min="3" max="60" step="1" onchange="saveSettings()" />
+        </label>
+      </div>
     </div>
 
     <div class="section">
@@ -477,7 +566,7 @@
           </select>
         </label>
         <label class="field">Difficulty (%)
-          <input type="number" id="setDiff" value="50" min="10" max="200" step="10" onchange="saveSettings()" />
+          <input type="number" id="setDiff" value="50" min="0" max="200" step="10" onchange="saveSettings()" />
         </label>
       </div>
       <div class="row">
@@ -497,13 +586,27 @@
       <span class="section-title">Garmin FIT & Rider</span>
       <div class="row">
         <label class="field">Weight (kg)
-          <input type="number" id="setWeight" value="85" min="40" max="160" onchange="saveSettings()" />
+          <input type="number" id="setWeight" value="85" min="30" max="250" step="0.5" onchange="saveSettings()" />
+        </label>
+        <label class="field">Height (cm)
+          <input type="number" id="setHeight" value="188" min="100" max="250" step="1" onchange="saveSettings()" />
+        </label>
+        <label class="field">Age
+          <input type="number" id="setAge" value="32" min="12" max="100" step="1" onchange="saveSettings()" />
+        </label>
+      </div>
+      <div class="row">
+        <label class="field">Sex
+          <select id="setSex" onchange="saveSettings()">
+            <option value="male" selected>Male</option>
+            <option value="female">Female</option>
+          </select>
         </label>
         <label class="field">FTP (W)
-          <input type="number" id="setFtp" value="230" min="80" max="500" onchange="saveSettings()" />
+          <input type="number" id="setFtp" value="230" min="50" max="600" onchange="saveSettings()" />
         </label>
         <label class="field">Max HR
-          <input type="number" id="setMaxHr" value="190" min="120" max="230" onchange="saveSettings()" />
+          <input type="number" id="setMaxHr" value="190" min="100" max="230" onchange="saveSettings()" />
         </label>
       </div>
       <div class="list-item" id="garminInfoCard" style="flex-direction:column;align-items:flex-start;gap:2px;cursor:default;">
@@ -511,6 +614,29 @@
         <div id="garminDeviceLbl" class="hint"></div>
       </div>
       <button class="btn sm" onclick="retryGarminUpload()">Retry Last Garmin Upload</button>
+    </div>
+  </div>
+
+  <!-- Local Activity History & Sync Queue Tab -->
+  <div class="drawer-body" id="panelHistory" style="display:none;">
+    <div class="section">
+      <div class="row" style="justify-content:space-between;">
+        <span class="section-title" id="histSummaryLbl">Local Activities</span>
+        <button class="btn sm" style="flex:0 0 auto;" onclick="refreshActivityHistory()">↻ Refresh</button>
+      </div>
+      <div class="row">
+        <button class="btn sm primary" id="btnSyncAll" onclick="syncAllUnsynced()">Sync Unsynced</button>
+      </div>
+      <div class="hist-filters" id="histFilters">
+        <button class="chart-range-btn active" data-filter="all" onclick="setHistoryFilter('all')">All</button>
+        <button class="chart-range-btn" data-filter="unsynced" onclick="setHistoryFilter('unsynced')">Unsynced</button>
+        <button class="chart-range-btn" data-filter="bike" onclick="setHistoryFilter('bike')">Bike</button>
+        <button class="chart-range-btn" data-filter="walk" onclick="setHistoryFilter('walk')">Walk</button>
+        <button class="chart-range-btn" data-filter="row" onclick="setHistoryFilter('row')">Row</button>
+      </div>
+    </div>
+    <div class="hist-list" id="activityHistoryList">
+      <div class="hint">Loading local .FIT files...</div>
     </div>
   </div>
 </aside>
@@ -579,6 +705,21 @@
       <span class="sub" id="wPower">0 W</span>
     </div>
   </div>
+  <div class="chart-card">
+    <div class="chart-head">
+      <div class="chart-legend">
+        <span><i class="legend-sw" style="background:#ef4444;"></i>HR (bpm)</span>
+        <span><i class="legend-sw" style="background:#38bdf8;"></i>Speed (km/h)</span>
+        <span><i class="legend-sw" style="background:#22c55e;"></i>Incline (%)</span>
+      </div>
+      <div class="chart-ranges" id="walkChartRanges">
+        <button class="chart-range-btn active" data-win="300" onclick="setChartWindow(300)">5m</button>
+        <button class="chart-range-btn" data-win="600" onclick="setChartWindow(600)">10m</button>
+        <button class="chart-range-btn" data-win="0" onclick="setChartWindow(0)">All</button>
+      </div>
+    </div>
+    <canvas class="chart-canvas" id="walkChart"></canvas>
+  </div>
   <div class="dash-bar">
     <div class="ctrl-group">
       <span class="tag">Speed</span>
@@ -640,6 +781,21 @@
       <span class="sub" id="rProj">2k --:-- · 5k --:--</span>
     </div>
   </div>
+  <div class="chart-card">
+    <div class="chart-head">
+      <div class="chart-legend">
+        <span><i class="legend-sw" style="background:#ef4444;"></i>HR (bpm)</span>
+        <span><i class="legend-sw" style="background:#f59e0b;"></i>Power (W)</span>
+        <span><i class="legend-sw" style="background:#38bdf8;"></i>Split /500m</span>
+      </div>
+      <div class="chart-ranges" id="rowChartRanges">
+        <button class="chart-range-btn active" data-win="300" onclick="setChartWindow(300)">5m</button>
+        <button class="chart-range-btn" data-win="600" onclick="setChartWindow(600)">10m</button>
+        <button class="chart-range-btn" data-win="0" onclick="setChartWindow(0)">All</button>
+      </div>
+    </div>
+    <canvas class="chart-canvas" id="rowChart"></canvas>
+  </div>
   <div class="dash-bar">
     <div class="ctrl-group">
       <span class="tag">Rower Resistance</span>
@@ -684,6 +840,17 @@ let distMarker = null;
 let cameraMode = '3d'; // '3d' | '2d' | 'free'
 let chaseZoom = 17.0;
 let activityMode = 'bike'; // 'bike' | 'walk' | 'row'
+let powerSmoothMode = localStorage.getItem('atg_power_smooth') || '3s'; // '3s' | '10s' | '1s'
+let chartWindowSec = 300; // 300 (5m) | 600 (10m) | 0 (All)
+let chartPoints = []; // [{t, hr, pwr, spd, inc, split, spm}]
+let lastChartSec = -1;
+let savedSettings = {};
+let riderProfile = null;
+let activityHistory = [];
+let historyFilter = 'all';
+let wakeLockSentinel = null;
+let wakeLockDesired = false;
+let wakeLockPending = false;
 
 // Smooth 60 FPS animation state
 let animPos = { lat: 46.2530, lon: 20.1414, bearing: 0 };
@@ -892,12 +1059,40 @@ function solveCyclingSpeedMpsJs(powerW, gradePct, totalMassKg = 93.5) {
   return Math.max(0.4, Math.min(18.0, 0.5 * (lo + hi)));
 }
 
-function estimateRouteTimeSec(fromDistM = 0, ftpRatio = 0.75) {
-  if (!routeData || !routeData.profile || routeData.profile.length < 2) return 0;
+function getRiderBasePowerW(live = false) {
   const ftp = parseInt(document.getElementById('setFtp').value, 10) || 230;
+  let baseW = (riderProfile && riderProfile.flat_power_w >= 50)
+    ? riderProfile.flat_power_w
+    : Math.max(50, ftp * 0.85);
+  if (
+    live &&
+    lastTel &&
+    lastTel.ride_state === 'RIDING' &&
+    (lastTel.timer_s || 0) >= 60 &&
+    (lastTel.avg_power_w || 0) >= 40
+  ) {
+    // Smoothly adapt remaining ETA toward today's live average power (up to 75% weight by 10 min)
+    const liveWeight = Math.min(0.75, ((lastTel.timer_s - 60) / 540) * 0.75);
+    baseW = baseW * (1 - liveWeight) + lastTel.avg_power_w * liveWeight;
+  }
+  return Math.max(50, baseW);
+}
+
+function estimateRouteTimeSec(fromDistM = 0, opts = {}) {
+  if (!routeData || !routeData.profile || routeData.profile.length < 2) return 0;
   const weight = parseFloat(document.getElementById('setWeight').value) || 85;
-  const powerW = Math.max(50, ftp * ftpRatio);
-  const totalMass = weight + 8.5;
+  const bikeWeight = Number.isFinite(savedSettings.bike_weight_kg) ? savedSettings.bike_weight_kg : 8.5;
+  const totalMass = weight + bikeWeight;
+
+  const baseW = Number.isFinite(opts.powerW)
+    ? Math.max(50, opts.powerW)
+    : getRiderBasePowerW(Boolean(opts.live));
+  const useClimbBoost = opts.climbBoost !== false;
+  const boostPerPct = useClimbBoost
+    ? (riderProfile && Number.isFinite(riderProfile.climb_boost_per_pct) ? riderProfile.climb_boost_per_pct : 0.025)
+    : 0;
+  const maxBoost = (riderProfile && Number.isFinite(riderProfile.max_climb_boost)) ? riderProfile.max_climb_boost : 0.28;
+
   const pts = routeData.profile;
   let totalSec = 0;
   for (let i = 0; i < pts.length - 1; i++) {
@@ -907,7 +1102,9 @@ function estimateRouteTimeSec(fromDistM = 0, ftpRatio = 0.75) {
     const ds = d1 - segStart;
     if (ds <= 0) continue;
     const segGrade = 0.5 * ((pts[i].g || 0) + (pts[i + 1].g || 0));
-    const v = solveCyclingSpeedMpsJs(powerW, segGrade, totalMass);
+    const boost = boostPerPct > 0 ? Math.min(maxBoost, Math.max(0, segGrade - 1.5) * boostPerPct) : 0;
+    const segPower = baseW * (1 + boost);
+    const v = solveCyclingSpeedMpsJs(segPower, segGrade, totalMass);
     totalSec += ds / v;
   }
   return totalSec;
@@ -923,12 +1120,20 @@ function fmtEstDuration(sec) {
 
 function renderRouteOnMap(route, fitBounds = false) {
   routeData = route;
-  const est75 = estimateRouteTimeSec(0, 0.75);
-  const est100 = estimateRouteTimeSec(0, 1.0);
+  const ftp = parseInt(document.getElementById('setFtp').value, 10) || 230;
+  const estMine = estimateRouteTimeSec(0, { live: false });
+  const estFtp = estimateRouteTimeSec(0, { powerW: ftp, climbBoost: false });
+  const baseW = Math.round(getRiderBasePowerW(false));
+  const paceLbl = (riderProfile && riderProfile.source === 'history' && riderProfile.sample_rides > 0)
+    ? `~${baseW}W pace`
+    : '85% FTP';
   const infoEl = document.getElementById('curRouteInfo');
   infoEl.textContent =
-    `${route.name} • ${(route.total_distance_m/1000).toFixed(2)} km • +${Math.round(route.total_ascent_m)}m • ~${fmtEstDuration(est75)} (75% FTP)`;
-  infoEl.title = `Estimated time: ~${fmtEstDuration(est75)} at 75% FTP (Endurance/Tempo) | ~${fmtEstDuration(est100)} at 100% FTP`;
+    `${route.name} • ${(route.total_distance_m/1000).toFixed(2)} km • +${Math.round(route.total_ascent_m)}m • ~${fmtEstDuration(estMine)} (${paceLbl})`;
+  const histNote = (riderProfile && riderProfile.source === 'history' && riderProfile.sample_rides > 0)
+    ? `calibrated from your last ${riderProfile.sample_rides} rides (${riderProfile.flat_power_w}W flat, +${Math.round((riderProfile.climb_boost_per_pct || 0) * 1000) / 10}%/% climb)`
+    : '85% FTP estimate';
+  infoEl.title = `Estimated time: ~${fmtEstDuration(estMine)} (${histNote}) | ~${fmtEstDuration(estFtp)} at flat ${ftp}W FTP`;
   document.getElementById('mDistTot').textContent = `/ ${(route.total_distance_m/1000).toFixed(1)} km`;
 
   if (map && map.getSource('route-segments')) {
@@ -1107,7 +1312,7 @@ function drawElevationProfile(currentDistM) {
 
   const elevNow = lastTel ? Math.round(lastTel.elev_m) : Math.round(pts[0].e);
   const remKm = Math.max(0, (totalD - currentDistM) / 1000).toFixed(1);
-  const remEta = estimateRouteTimeSec(currentDistM, 0.75);
+  const remEta = estimateRouteTimeSec(currentDistM, { live: true });
   document.getElementById('elevMeta').textContent =
     `${elevNow} m  •  ↑${Math.round(routeData.total_ascent_m)} m  •  ${remKm} km left (~${fmtEstDuration(remEta)})`;
 
@@ -1132,13 +1337,20 @@ function sampleProfileGradeAt(distM) {
 }
 
 function predictLevelForGrade(gradePct) {
-  const diff = (parseInt(document.getElementById('setDiff').value, 10) || 100) / 100;
-  const base = parseInt(document.getElementById('setBaseLvl').value, 10) || 18;
-  const sens = parseFloat(document.getElementById('setSens').value) || 1.0;
-  const maxL = parseInt(document.getElementById('setMaxLvl').value, 10) || 32;
+  const rawDiff = parseInt(document.getElementById('setDiff').value, 10);
+  const diff = (Number.isFinite(rawDiff) ? rawDiff : 50) / 100;
+  const rawBase = parseInt(document.getElementById('setBaseLvl').value, 10);
+  const base = Number.isFinite(rawBase) ? rawBase : 18;
+  const rawSens = parseFloat(document.getElementById('setSens').value);
+  const sens = Number.isFinite(rawSens) ? rawSens : 1.0;
+  const rawMax = parseInt(document.getElementById('setMaxLvl').value, 10);
+  const maxL = Number.isFinite(rawMax) ? rawMax : 32;
+  const minL = Number.isFinite(savedSettings.min_level) ? savedSettings.min_level : 1;
   const off = lastTel ? (lastTel.manual_offset || 0) : 0;
   const eff = Math.max(-15, Math.min(20, gradePct * diff));
-  return Math.max(1, Math.min(maxL, Math.round(base + eff * sens + off)));
+  // Matches backend _recompute_target_resistance(): gentler 0.6x drop on descents
+  const gradeForLvl = eff < 0 ? eff * 0.6 : eff;
+  return Math.max(minL, Math.min(maxL, Math.round(base + gradeForLvl * sens + off)));
 }
 
 function updateUpcomingPreview(currentDistM) {
@@ -1226,6 +1438,232 @@ function renderZoneBadge(badgeEl, wrapEl, zone, titleStr) {
 }
 
 // ---------------------------------------------------------------------------
+// Screen Wake-Lock (Browser API + Backend Desktop Inhibitor)
+// ---------------------------------------------------------------------------
+function updateWakePill(backendInhibited = false) {
+  const pill = document.getElementById('pillWake');
+  if (!pill) return;
+  const browserActive = Boolean(wakeLockSentinel && !wakeLockSentinel.released);
+  const active = browserActive || Boolean(backendInhibited);
+  pill.style.display = active ? '' : 'none';
+  pill.classList.toggle('awake-on', active);
+  const parts = [];
+  if (browserActive) parts.push('Browser Wake Lock');
+  if (backendInhibited) parts.push('Linux Desktop Inhibitor');
+  pill.title = active ? `Screen kept awake (${parts.join(' + ')})` : 'Screen Wake-Lock inactive';
+}
+
+async function syncWakeLock(shouldKeepAwake, force = false) {
+  const want = Boolean(shouldKeepAwake);
+  if (!force && want === wakeLockDesired) {
+    return;
+  }
+  wakeLockDesired = want;
+  if (!('wakeLock' in navigator)) {
+    updateWakePill(lastTel && lastTel.wake_lock_inhibited);
+    return;
+  }
+  if (wakeLockPending) return;
+  wakeLockPending = true;
+  try {
+    if (wakeLockDesired) {
+      if (!wakeLockSentinel || wakeLockSentinel.released) {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => {
+          updateWakePill(lastTel && lastTel.wake_lock_inhibited);
+        });
+      }
+    } else if (wakeLockSentinel && !wakeLockSentinel.released) {
+      const s = wakeLockSentinel;
+      wakeLockSentinel = null;
+      await s.release();
+    }
+  } catch (e) {
+    // Non-fatal if tab hidden or permission blocked
+  } finally {
+    wakeLockPending = false;
+  }
+  updateWakePill(lastTel && lastTel.wake_lock_inhibited);
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && wakeLockDesired) {
+    syncWakeLock(true, true);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Power Smoothing & Walk / Row Live Scrolling Charts
+// ---------------------------------------------------------------------------
+function cyclePowerSmoothing() {
+  const order = ['3s', '10s', '1s'];
+  powerSmoothMode = order[(order.indexOf(powerSmoothMode) + 1) % order.length];
+  localStorage.setItem('atg_power_smooth', powerSmoothMode);
+  document.getElementById('pSmoothLbl').textContent = powerSmoothMode;
+  showToast(`Power display: ${powerSmoothMode === '1s' ? 'Instant (1s)' : powerSmoothMode + ' average'}`, 1800);
+  if (lastTel) applyTelemetry(lastTel);
+}
+
+function getDisplayedPower(t) {
+  if (powerSmoothMode === '10s' && t.power_10s_w != null) return t.power_10s_w;
+  if (powerSmoothMode === '3s' && t.power_3s_w != null) return t.power_3s_w;
+  return t.power_watts || 0;
+}
+
+function setChartWindow(sec) {
+  chartWindowSec = sec;
+  document.querySelectorAll('#walkChartRanges .chart-range-btn, #rowChartRanges .chart-range-btn').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.win) === sec);
+  });
+  if (activityMode === 'walk') drawSessionChart('walkChart', 'walk');
+  if (activityMode === 'row') drawSessionChart('rowChart', 'row');
+}
+
+function recordChartSample(t) {
+  if (t.ride_state === 'IDLE') {
+    if (chartPoints.length && (t.timer_s || 0) < 0.5) {
+      chartPoints = [];
+      lastChartSec = -1;
+    }
+    return;
+  }
+  if (t.ride_state !== 'RIDING') return;
+  const sec = Math.floor(t.timer_s || 0);
+  if (sec < lastChartSec) {
+    chartPoints = [];
+    lastChartSec = -1;
+  }
+  if (sec <= lastChartSec) return;
+  lastChartSec = sec;
+  chartPoints.push({
+    t: t.timer_s || 0,
+    hr: t.hr_bpm != null ? t.hr_bpm : null,
+    pwr: t.power_watts || 0,
+    spd: t.speed_kmh || 0,
+    inc: t.walk_target_incline_pct ?? 0,
+    split: t.row_split_500m_s || null,
+    spm: t.activity_mode === 'row' ? (t.row_spm || 0) : (t.walk_cadence_spm || 0),
+  });
+  if (chartPoints.length > 900) chartPoints.shift();
+}
+
+function drawSessionChart(canvasId, mode) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (w < 20 || h < 20) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle horizontal grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 3; i++) {
+    const gy = Math.round((h * i) / 4) + 0.5;
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(w, gy);
+    ctx.stroke();
+  }
+
+  let pts = chartPoints;
+  if (chartWindowSec > 0 && pts.length > 0) {
+    const maxT = pts[pts.length - 1].t;
+    const minT = maxT - chartWindowSec;
+    pts = pts.filter(p => p.t >= minT);
+  }
+
+  if (pts.length < 2) {
+    ctx.fillStyle = 'rgba(148,163,184,0.65)';
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Live session graph appears once workout starts...', w / 2, h / 2 + 4);
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  const t0 = pts[0].t;
+  const t1 = Math.max(t0 + 1, pts[pts.length - 1].t);
+  const padT = 12, padB = 18;
+  const plotH = Math.max(10, h - padT - padB);
+  const xOf = (t) => ((t - t0) / (t1 - t0)) * (w - 8) + 4;
+
+  const drawSeries = (getter, minV, maxV, color, invert = false, fillAlpha = null) => {
+    const span = Math.max(1e-3, maxV - minV);
+    const yOf = (v) => {
+      const norm = Math.max(0, Math.min(1, (v - minV) / span));
+      return padT + (invert ? norm : (1 - norm)) * plotH;
+    };
+    ctx.beginPath();
+    let started = false;
+    let firstX = 0, lastX = 0;
+    for (const p of pts) {
+      const val = getter(p);
+      if (val == null || !Number.isFinite(val)) {
+        started = false;
+        continue;
+      }
+      const x = xOf(p.t);
+      const y = yOf(val);
+      if (!started) {
+        ctx.moveTo(x, y);
+        firstX = x;
+        started = true;
+      } else {
+        ctx.lineTo(x, y);
+      }
+      lastX = x;
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    if (fillAlpha && started) {
+      ctx.lineTo(lastX, padT + plotH);
+      ctx.lineTo(firstX, padT + plotH);
+      ctx.closePath();
+      ctx.fillStyle = fillAlpha;
+      ctx.fill();
+    }
+  };
+
+  const maxHr = parseInt(document.getElementById('setMaxHr').value, 10) || 190;
+  if (mode === 'walk') {
+    const maxSpd = Math.max(8, ...pts.map(p => p.spd || 0)) * 1.1;
+    const maxInc = Math.max(10, ...pts.map(p => p.inc || 0));
+    drawSeries(p => p.inc, 0, maxInc, '#22c55e', false, 'rgba(34,197,94,0.10)');
+    drawSeries(p => p.spd, 0, maxSpd, '#38bdf8', false, 'rgba(56,189,248,0.10)');
+    drawSeries(p => p.hr, 55, maxHr, '#ef4444', false);
+  } else {
+    const maxPwr = Math.max(250, ...pts.map(p => p.pwr || 0)) * 1.1;
+    const validSplits = pts.map(p => p.split).filter(s => s && s > 60 && s < 360);
+    const minSpl = validSplits.length ? Math.max(75, Math.min(...validSplits) - 10) : 95;
+    const maxSpl = validSplits.length ? Math.min(260, Math.max(...validSplits) + 15) : 185;
+    drawSeries(p => p.pwr, 0, maxPwr, '#f59e0b', false, 'rgba(245,158,11,0.10)');
+    drawSeries(p => (p.split && p.split > 60 && p.split < 360) ? p.split : null, minSpl, maxSpl, '#38bdf8', true);
+    drawSeries(p => p.hr, 60, maxHr, '#ef4444', false);
+  }
+
+  // Time axis labels (start / middle / now)
+  ctx.fillStyle = 'rgba(148,163,184,0.8)';
+  ctx.font = '10px ui-monospace, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(fmtTime(t0), 4, h - 4);
+  ctx.textAlign = 'center';
+  ctx.fillText(fmtTime((t0 + t1) / 2), w / 2, h - 4);
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtTime(t1), w - 4, h - 4);
+  ctx.textAlign = 'left';
+}
+
+// ---------------------------------------------------------------------------
 // Telemetry SSE Stream & HUD Updates
 // ---------------------------------------------------------------------------
 function applyTelemetry(t) {
@@ -1234,19 +1672,44 @@ function applyTelemetry(t) {
   targetPos.lon = t.lon;
   targetPos.bearing = t.bearing_deg;
 
+  // Screen Wake-Lock sync
+  syncWakeLock(t.ride_state === 'RIDING');
+  updateWakePill(t.wake_lock_inhibited);
+
+  // Record 1 Hz point for Walk/Row charts
+  recordChartSample(t);
+
+  // Unsynced history badge
+  const histBadge = document.getElementById('histBadge');
+  if (histBadge) {
+    const cnt = t.unsynced_count || 0;
+    histBadge.textContent = cnt;
+    histBadge.style.display = cnt > 0 ? '' : 'none';
+  }
+
   document.getElementById('mSpeed').textContent = t.speed_kmh.toFixed(1);
-  document.getElementById('mPower').textContent = t.power_watts;
+  const dispPwr = getDisplayedPower(t);
+  document.getElementById('mPower').textContent = dispPwr;
+  document.getElementById('pSmoothLbl').textContent = powerSmoothMode;
+  const weightKg = parseFloat(document.getElementById('setWeight').value) || 85;
+  const wkg = dispPwr > 0 ? (dispPwr / weightKg).toFixed(2) : '0.00';
+  document.getElementById('mPowerSub').textContent = `${wkg} W/kg · Avg ${t.avg_power_w || 0}W`;
+  document.getElementById('mNp').textContent = t.np_watts != null ? t.np_watts : '--';
+  document.getElementById('mTssSub').textContent =
+    (t.intensity_factor != null && t.tss != null)
+      ? `IF ${t.intensity_factor.toFixed(2)} · TSS ${t.tss.toFixed(0)}`
+      : 'IF -- · TSS --';
   document.getElementById('mCad').textContent = t.cadence_rpm;
   document.getElementById('mHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
 
   const ftp = parseInt(document.getElementById('setFtp').value, 10) || 230;
   const maxHr = parseInt(document.getElementById('setMaxHr').value, 10) || 190;
-  const pZone = getPowerZone(t.power_watts, ftp);
+  const pZone = getPowerZone(dispPwr, ftp);
   renderZoneBadge(
     document.getElementById('zPower'),
     document.getElementById('mPowerWrap'),
     pZone,
-    `${t.power_watts}W / ${ftp}W FTP`
+    `${dispPwr}W / ${ftp}W FTP`
   );
   const glowRing = document.getElementById('riderGlowRing');
   if (glowRing) glowRing.setAttribute('stroke', pZone ? pZone.color : '#38bdf8');
@@ -1268,12 +1731,13 @@ function applyTelemetry(t) {
   document.getElementById('mKcal').textContent = t.calories_kcal || 0;
 
   // Status pills
+  const eqModeLabel = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : 'Bike');
   document.getElementById('dotBike').className = 'dot ' + (t.bike_connected ? 'ok' : 'warn');
-  document.getElementById('lblBike').textContent = t.simulation_mode ? 'Sim Bike' : (t.bike_connected ? t.bike_name.slice(0, 14) : 'No Bike');
+  document.getElementById('lblBike').textContent = t.simulation_mode ? `Sim ${eqModeLabel}` : (t.bike_connected ? t.bike_name.slice(0, 14) : `No ${eqModeLabel}`);
   document.getElementById('dotHr').className = 'dot ' + (t.hr_connected && t.hr_bpm ? 'hr' : (t.hr_connected ? 'ok' : 'warn'));
   document.getElementById('lblHr').textContent = t.hr_bpm ? `${t.hr_bpm} bpm` : 'Watch HR';
 
-  document.getElementById('bleBikeStatus').textContent = `Bike: ${t.bike_status}`;
+  document.getElementById('bleBikeStatus').textContent = `${eqModeLabel}: ${t.bike_status}`;
   document.getElementById('bleHrStatus').textContent = `HR Watch: ${t.hr_status}`;
 
   // Garmin Connect account & watch info
@@ -1301,7 +1765,10 @@ function applyTelemetry(t) {
   }
 
   const btnSP = document.getElementById('btnStartPause');
-  const spLabel = t.ride_state === 'RIDING' ? '⏸ Pause' : (t.ride_state === 'PAUSED' ? '▶ Resume' : '▶ Start');
+  const spLabel =
+    t.ride_state === 'RIDING'
+      ? '⏸ Pause'
+      : (t.ride_state === 'PAUSED' ? (t.auto_paused ? '⏸ Auto-Paused' : '▶ Resume') : '▶ Start');
   btnSP.textContent = spLabel;
   document.getElementById('wBtnStart').textContent = spLabel;
   document.getElementById('rBtnStart').textContent = spLabel;
@@ -1315,16 +1782,19 @@ function applyTelemetry(t) {
     document.getElementById('wElev').textContent = `↑${Math.round(t.ascent_m || 0)} m climb`;
     document.getElementById('wHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
     document.getElementById('wDist').textContent = (t.distance_m / 1000).toFixed(2);
-    document.getElementById('wTime').textContent = `Active ${fmtTime(t.timer_s)}`;
+    document.getElementById('wTime').textContent =
+      `Active ${fmtTime(t.timer_s)}` + (t.native_walk_dist_active ? ' · Console' : '');
     document.getElementById('wElapsed').textContent = fmtTime(t.elapsed_s);
     document.getElementById('wElapsedSub').textContent = `Active ${fmtTime(t.timer_s)}`;
     document.getElementById('wSteps').textContent = t.walk_steps || 0;
-    document.getElementById('wCad').textContent = `${t.walk_cadence_spm || 0} spm`;
+    document.getElementById('wCad').textContent =
+      `${t.walk_cadence_spm || 0} spm` + (t.native_walk_steps_active ? ' · Console' : '');
     document.getElementById('wKcal').textContent = t.calories_kcal || 0;
     document.getElementById('wPower').textContent = `${t.power_watts || 0} W`;
     document.getElementById('wTargetSpd').textContent = `${(t.walk_target_speed_kmh ?? 5.0).toFixed(1)} km/h`;
     document.getElementById('wTargetInc').textContent = `${(t.walk_target_incline_pct ?? 0.0).toFixed(1)}%`;
     renderZoneBadge(document.getElementById('wZHr'), document.getElementById('wHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
+    drawSessionChart('walkChart', 'walk');
   } else if (activityMode === 'row') {
     const fmtSplit = (s) => (s && s > 20 && s < 600) ? fmtTime(s) : '--:--';
     document.getElementById('rSplit').textContent = fmtSplit(t.row_split_500m_s);
@@ -1332,10 +1802,13 @@ function applyTelemetry(t) {
     document.getElementById('rPower').textContent = t.power_watts || 0;
     document.getElementById('rWork').textContent = `${(t.work_kj ?? 0).toFixed(1)} kJ`;
     document.getElementById('rSpm').textContent = t.row_spm || 0;
-    document.getElementById('rStrokes').textContent = `${t.row_strokes || 0} strokes · ${(t.row_dist_per_stroke_m ?? 0).toFixed(1)} m/str`;
+    document.getElementById('rStrokes').textContent =
+      `${t.row_strokes || 0} strokes · ${(t.row_dist_per_stroke_m ?? 0).toFixed(1)} m/str` +
+      (t.native_row_strokes_active ? ' · Console' : '');
     document.getElementById('rHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
     document.getElementById('rDist').textContent = Math.round(t.distance_m || 0);
-    document.getElementById('rTime').textContent = `Active ${fmtTime(t.timer_s)}`;
+    document.getElementById('rTime').textContent =
+      `Active ${fmtTime(t.timer_s)}` + (t.native_row_dist_active ? ' · Console' : '');
     document.getElementById('rElapsed').textContent = fmtTime(t.elapsed_s);
     document.getElementById('rElapsedSub').textContent = `Active ${fmtTime(t.timer_s)}`;
     document.getElementById('rKcal').textContent = t.calories_kcal || 0;
@@ -1346,6 +1819,7 @@ function applyTelemetry(t) {
     document.getElementById('rLvl').textContent = t.row_level != null ? `Lvl ${t.row_level} / ${t.row_max_level || 15}` : '--';
     renderZoneBadge(document.getElementById('rZPwr'), document.getElementById('rPwrWrap'), pZone, `${t.power_watts}W / ${ftp}W FTP`);
     renderZoneBadge(document.getElementById('rZHr'), document.getElementById('rHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
+    drawSessionChart('rowChart', 'row');
   } else {
     drawElevationProfile(t.route_dist_m);
   }
@@ -1377,7 +1851,7 @@ async function apiPost(url, body = {}) {
 async function toggleStartPause() {
   if (lastTel && lastTel.ride_state === 'RIDING') {
     await apiPost('/api/ride/pause');
-    showToast('Ride paused');
+    showToast('Workout paused');
   } else {
     const res = await apiPost('/api/ride/start');
     if (!res.ok) {
@@ -1385,8 +1859,14 @@ async function toggleStartPause() {
       return;
     }
     document.getElementById('drawer').classList.add('hidden');
-    if (activityMode === 'bike') enterChaseCamera(true);
-    showToast('Ride started — Auto-resistance active');
+    if (activityMode === 'bike') {
+      enterChaseCamera(true);
+      showToast('Ride started — Auto-resistance active');
+    } else if (activityMode === 'walk') {
+      showToast('Walk started');
+    } else {
+      showToast('Rowing started');
+    }
   }
 }
 
@@ -1418,11 +1898,11 @@ function applyActivityModeUI(mode) {
   document.getElementById('tabRoute').style.display = isBike ? '' : 'none';
   if (!isBike) {
     document.getElementById('drawer').classList.add('hidden');
-    document.getElementById('tabRoute').classList.remove('active');
-    document.getElementById('tabDevices').classList.add('active');
-    document.getElementById('panelRoute').style.display = 'none';
-    document.getElementById('panelDevices').style.display = '';
+    if (document.getElementById('tabRoute').classList.contains('active')) {
+      switchTab('devices');
+    }
   }
+  renderPreferredBleRows();
 }
 
 async function switchActivityMode(mode) {
@@ -1433,8 +1913,11 @@ async function switchActivityMode(mode) {
   if (!res.ok) {
     applyActivityModeUI(prev);
     showToast(res.error || 'Could not switch mode');
-  } else if (lastTel) {
-    applyTelemetry({ ...lastTel, activity_mode: mode });
+  } else {
+    chartPoints = [];
+    lastChartSec = -1;
+    if (lastTel) applyTelemetry({ ...lastTel, activity_mode: mode });
+    refreshBleList();
   }
 }
 
@@ -1483,10 +1966,16 @@ async function retryFromSummary() {
 }
 
 async function stopAndSave() {
-  showToast('Saving GPS + cycling .FIT & uploading to Garmin Connect...', 6000);
+  const label = activityMode === 'bike' ? 'GPS + cycling .FIT' : (activityMode === 'walk' ? 'Virtual Walk .FIT' : 'Indoor Rowing .FIT');
+  showToast(`Saving ${label} & uploading to Garmin Connect...`, 6000);
   const res = await apiPost('/api/ride/stop', { upload: true });
   if (res.ok) {
+    if (res.rider_profile) {
+      riderProfile = res.rider_profile;
+      if (routeData) renderRouteOnMap(routeData, false);
+    }
     showRideSummary(res);
+    refreshActivityHistory();
   } else {
     showToast(res.message || res.error || 'Nothing to save');
   }
@@ -1776,6 +2265,41 @@ async function scanBle() {
   setTimeout(refreshBleList, 1200);
 }
 
+function getPreferredEqKey(mode) {
+  if (mode === 'walk') return 'preferred_treadmill';
+  if (mode === 'row') return 'preferred_rower';
+  return 'preferred_bike';
+}
+
+function renderPreferredBleRows() {
+  const eqKey = getPreferredEqKey(activityMode);
+  const eqVal = (savedSettings[eqKey] || '').trim();
+  const eqRow = document.getElementById('prefEqRow');
+  const eqLbl = document.getElementById('prefEqLbl');
+  const modeLbl = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : 'Bike');
+  if (eqRow && eqLbl) {
+    eqRow.style.display = eqVal ? '' : 'none';
+    eqLbl.textContent = `★ Saved ${modeLbl}: ${eqVal}`;
+  }
+  const hrVal = (savedSettings.preferred_hr || '').trim();
+  const hrRow = document.getElementById('prefHrRow');
+  const hrLbl = document.getElementById('prefHrLbl');
+  if (hrRow && hrLbl) {
+    hrRow.style.display = hrVal ? '' : 'none';
+    hrLbl.textContent = `★ Saved HR: ${hrVal}`;
+  }
+}
+
+async function clearPreferredBle(role) {
+  const res = await apiPost('/api/ble/clear-preferred', { role });
+  if (res.ok && res.settings) {
+    savedSettings = res.settings;
+    renderPreferredBleRows();
+    refreshBleList();
+    showToast('Cleared saved BLE device');
+  }
+}
+
 async function refreshBleList() {
   const res = await (await fetch('/api/ble/devices')).json();
   const renderList = (elId, items, role) => {
@@ -1789,14 +2313,18 @@ async function refreshBleList() {
       const div = document.createElement('div');
       div.className = 'list-item' + (d.connected ? ' connected' : '');
       const nameSpan = document.createElement('span');
-      nameSpan.textContent = d.name;
+      nameSpan.textContent = (d.preferred ? '★ ' : '') + d.name;
       const metaSpan = document.createElement('span');
       metaSpan.style.color = 'var(--muted)';
       metaSpan.textContent = `${d.rssi ?? ''} ${d.connected ? '✓' : 'Connect'}`.trim();
       div.append(nameSpan, metaSpan);
       div.onclick = async () => {
-        await apiPost('/api/ble/connect', { role, path: d.path });
-        showToast(`Connecting to ${d.name}...`);
+        const cRes = await apiPost('/api/ble/connect', { role, path: d.path });
+        if (cRes.settings) {
+          savedSettings = cRes.settings;
+          renderPreferredBleRows();
+        }
+        showToast(`Connecting & saving ${d.name}...`);
         setTimeout(refreshBleList, 1500);
       };
       el.appendChild(div);
@@ -1804,6 +2332,7 @@ async function refreshBleList() {
   };
   renderList('listBikes', res.bikes || [], 'bike');
   renderList('listHrs', res.hrs || [], 'hr');
+  renderPreferredBleRows();
 }
 
 async function toggleSim() {
@@ -1812,16 +2341,31 @@ async function toggleSim() {
 }
 
 async function saveSettings() {
-  await apiPost('/api/settings', {
+  const rawDiff = parseInt(document.getElementById('setDiff').value, 10);
+  const rawBase = parseInt(document.getElementById('setBaseLvl').value, 10);
+  const rawSens = parseFloat(document.getElementById('setSens').value);
+  const rawMax = parseInt(document.getElementById('setMaxLvl').value, 10);
+  const rawDelay = parseInt(document.getElementById('setAutoPauseDelay').value, 10);
+  const rawWeight = parseFloat(document.getElementById('setWeight').value);
+  const rawHeight = parseFloat(document.getElementById('setHeight').value);
+  const rawAge = parseInt(document.getElementById('setAge').value, 10);
+  const res = await apiPost('/api/settings', {
     resistance_mode: document.getElementById('setResMode').value,
-    difficulty_pct: parseInt(document.getElementById('setDiff').value, 10) || 100,
-    base_level: parseInt(document.getElementById('setBaseLvl').value, 10) || 18,
-    grade_sensitivity: parseFloat(document.getElementById('setSens').value) || 1.0,
-    max_level: parseInt(document.getElementById('setMaxLvl').value, 10) || 32,
-    weight_kg: parseFloat(document.getElementById('setWeight').value) || 85,
+    difficulty_pct: Number.isFinite(rawDiff) ? rawDiff : 50,
+    base_level: Number.isFinite(rawBase) ? rawBase : 18,
+    grade_sensitivity: Number.isFinite(rawSens) ? rawSens : 1.0,
+    max_level: Number.isFinite(rawMax) ? rawMax : 32,
+    weight_kg: Number.isFinite(rawWeight) ? rawWeight : 85,
+    height_cm: Number.isFinite(rawHeight) ? rawHeight : 188,
+    age: Number.isFinite(rawAge) ? rawAge : 32,
+    sex: document.getElementById('setSex').value || 'male',
     ftp_watts: parseInt(document.getElementById('setFtp').value, 10) || 230,
-    max_hr_bpm: parseInt(document.getElementById('setMaxHr').value, 10) || 190
+    max_hr_bpm: parseInt(document.getElementById('setMaxHr').value, 10) || 190,
+    auto_start: document.getElementById('setAutoStart').checked,
+    auto_pause: document.getElementById('setAutoPause').checked,
+    auto_pause_delay_s: Number.isFinite(rawDelay) ? rawDelay : 8
   });
+  if (res.ok && res.settings) savedSettings = res.settings;
   if (routeData) renderRouteOnMap(routeData, false);
   if (lastTel) applyTelemetry(lastTel);
 }
@@ -1829,6 +2373,154 @@ async function saveSettings() {
 async function retryGarminUpload() {
   const res = await apiPost('/api/garmin/upload');
   showToast(res.message || 'Done');
+  refreshActivityHistory();
+}
+
+// ---------------------------------------------------------------------------
+// Local Activity History & Sync Queue
+// ---------------------------------------------------------------------------
+function fmtHistDate(unixTs) {
+  if (!unixTs) return '';
+  const d = new Date(unixTs * 1000);
+  const mon = d.toLocaleString(undefined, { month: 'short' });
+  const day = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${mon} ${day}, ${hh}:${mm}`;
+}
+
+function setHistoryFilter(flt) {
+  historyFilter = flt;
+  document.querySelectorAll('#histFilters .chart-range-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.filter === flt);
+  });
+  renderActivityHistory();
+}
+
+async function refreshActivityHistory() {
+  try {
+    const res = await (await fetch('/api/activities')).json();
+    activityHistory = res.activities || [];
+    const total = res.total || 0;
+    const unsynced = res.unsynced_count || 0;
+    const sumEl = document.getElementById('histSummaryLbl');
+    if (sumEl) {
+      sumEl.textContent = `${total} .FIT file${total === 1 ? '' : 's'}` + (unsynced ? ` · ${unsynced} unsynced` : '');
+    }
+    const badge = document.getElementById('histBadge');
+    if (badge) {
+      badge.textContent = unsynced;
+      badge.style.display = unsynced > 0 ? '' : 'none';
+    }
+    const btnAll = document.getElementById('btnSyncAll');
+    if (btnAll) {
+      btnAll.textContent = unsynced > 0 ? `Sync ${unsynced} Unsynced` : 'All Synced ✓';
+      btnAll.disabled = unsynced === 0;
+    }
+    renderActivityHistory();
+  } catch (e) {}
+}
+
+function renderActivityHistory() {
+  const el = document.getElementById('activityHistoryList');
+  if (!el) return;
+  const filtered = activityHistory.filter(item => {
+    if (historyFilter === 'all') return true;
+    if (historyFilter === 'unsynced') return !item.synced;
+    return item.mode === historyFilter;
+  });
+  el.innerHTML = '';
+  if (!filtered.length) {
+    el.innerHTML = '<div class="hint">No matching local .FIT activities</div>';
+    return;
+  }
+  for (const item of filtered) {
+    const card = document.createElement('div');
+    card.className = 'hist-item';
+
+    const top = document.createElement('div');
+    top.className = 'hist-top';
+    const sportTag = document.createElement('span');
+    sportTag.className = 'badge sport';
+    sportTag.textContent = item.sport_label || 'Fit';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'hist-name';
+    nameEl.textContent = item.activity_name || item.filename;
+    nameEl.title = `${item.activity_name} (${item.filename})`;
+    const dateEl = document.createElement('span');
+    dateEl.style.cssText = 'font-size:10px;color:var(--muted);white-space:nowrap;';
+    dateEl.textContent = fmtHistDate(item.start_unix_ts);
+    top.append(sportTag, nameEl, dateEl);
+
+    const meta = document.createElement('div');
+    meta.className = 'hist-meta';
+    const distStr = item.mode === 'row'
+      ? `${Math.round(item.distance_m)} m`
+      : `${(item.distance_m / 1000).toFixed(2)} km`;
+    const parts = [distStr, fmtTime(item.timer_s)];
+    if (item.avg_power) parts.push(`${item.avg_power}W`);
+    if (item.avg_hr) parts.push(`${item.avg_hr} bpm`);
+    if (item.calories_kcal) parts.push(`${item.calories_kcal} kcal`);
+    meta.textContent = parts.join(' · ');
+
+    const actions = document.createElement('div');
+    actions.className = 'hist-actions';
+
+    const statusBadge = document.createElement('span');
+    if (item.sync_state === 'synced') {
+      statusBadge.className = 'badge ok';
+      statusBadge.textContent = 'Synced ✓';
+    } else if (item.sync_state === 'unsynced') {
+      statusBadge.className = 'badge warn';
+      statusBadge.textContent = 'Unsynced';
+      if (item.last_error) statusBadge.title = item.last_error;
+    } else {
+      statusBadge.className = 'badge muted';
+      statusBadge.textContent = 'Local FIT';
+    }
+
+    const btnWrap = document.createElement('span');
+    btnWrap.style.cssText = 'display:flex;gap:4px;align-items:center;';
+
+    if (!item.synced) {
+      const upBtn = document.createElement('button');
+      upBtn.className = 'btn sm';
+      upBtn.style.cssText = 'padding:3px 7px;font-size:11px;';
+      upBtn.textContent = '↑ Garmin';
+      upBtn.onclick = () => uploadHistoryFile(item.filename, upBtn);
+      btnWrap.appendChild(upBtn);
+    }
+
+    const dlLink = document.createElement('a');
+    dlLink.className = 'btn sm';
+    dlLink.style.cssText = 'padding:3px 7px;font-size:11px;text-decoration:none;';
+    dlLink.href = '/api/activities/download?file=' + encodeURIComponent(item.filename);
+    dlLink.download = item.filename;
+    dlLink.title = `Download ${item.filename} (${item.size_kb} KB)`;
+    dlLink.textContent = '⬇';
+    btnWrap.appendChild(dlLink);
+
+    actions.append(statusBadge, btnWrap);
+    card.append(top, meta, actions);
+    el.appendChild(card);
+  }
+}
+
+async function uploadHistoryFile(filename, btnEl) {
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '...'; }
+  showToast(`Uploading ${filename} to Garmin Connect...`, 5000);
+  const res = await apiPost('/api/activities/upload', { filename });
+  showToast(res.message || (res.ok ? 'Uploaded!' : 'Upload failed'));
+  await refreshActivityHistory();
+}
+
+async function syncAllUnsynced() {
+  const btn = document.getElementById('btnSyncAll');
+  if (btn) { btn.disabled = true; btn.textContent = 'Syncing...'; }
+  showToast('Syncing all unsynced activities to Garmin Connect...', 8000);
+  const res = await apiPost('/api/activities/sync-all', { include_untracked: false });
+  showToast(res.message || 'Sync complete', 5000);
+  await refreshActivityHistory();
 }
 
 // Drawer & Tabs
@@ -1842,10 +2534,13 @@ function openDrawer(tab) {
 function switchTab(tab) {
   document.getElementById('tabRoute').classList.toggle('active', tab === 'route');
   document.getElementById('tabDevices').classList.toggle('active', tab === 'devices');
+  document.getElementById('tabHistory').classList.toggle('active', tab === 'history');
   document.getElementById('panelRoute').style.display = tab === 'route' ? '' : 'none';
   document.getElementById('panelDevices').style.display = tab === 'devices' ? '' : 'none';
+  document.getElementById('panelHistory').style.display = tab === 'history' ? '' : 'none';
   if (tab === 'devices') refreshBleList();
   if (tab === 'route') refreshSavedRoutes();
+  if (tab === 'history') refreshActivityHistory();
 }
 
 // Keyboard shortcuts
@@ -1882,16 +2577,32 @@ async function boot() {
     document.getElementById('btnDemoRoute').style.display = '';
     document.getElementById('btnSimToggle').style.display = '';
   }
+  if (init.rider_profile) {
+    riderProfile = init.rider_profile;
+  }
   if (init.settings) {
+    savedSettings = init.settings;
     document.getElementById('setResMode').value = init.settings.resistance_mode || 'level';
-    document.getElementById('setDiff').value = init.settings.difficulty_pct ?? 100;
+    document.getElementById('setDiff').value = init.settings.difficulty_pct ?? 50;
     document.getElementById('setBaseLvl').value = init.settings.base_level ?? 18;
     document.getElementById('setSens').value = init.settings.grade_sensitivity ?? 1.0;
     document.getElementById('setMaxLvl').value = init.settings.max_level ?? 32;
     document.getElementById('setWeight').value = init.settings.weight_kg ?? 85;
+    document.getElementById('setHeight').value = init.settings.height_cm ?? 188;
+    document.getElementById('setAge').value = init.settings.age ?? 32;
+    document.getElementById('setSex').value = init.settings.sex || 'male';
     document.getElementById('setFtp').value = init.settings.ftp_watts ?? 230;
     document.getElementById('setMaxHr').value = init.settings.max_hr_bpm ?? 190;
+    document.getElementById('setAutoStart').checked = init.settings.auto_start !== false;
+    document.getElementById('setAutoPause').checked = init.settings.auto_pause !== false;
+    document.getElementById('setAutoPauseDelay').value = init.settings.auto_pause_delay_s ?? 8;
+    renderPreferredBleRows();
   }
+  if (Array.isArray(init.chart_history) && init.chart_history.length) {
+    chartPoints = init.chart_history.slice(-900);
+    lastChartSec = Math.floor(chartPoints[chartPoints.length - 1].t || 0);
+  }
+  document.getElementById('pSmoothLbl').textContent = powerSmoothMode;
   if (init.telemetry) {
     if (init.telemetry.activity_mode) applyActivityModeUI(init.telemetry.activity_mode);
     animPos.lat = init.telemetry.lat;
@@ -1902,6 +2613,7 @@ async function boot() {
   }
   if (init.route) renderRouteOnMap(init.route, true);
   refreshSavedRoutes();
+  refreshActivityHistory();
   connectSSE();
 }
 boot();

@@ -1332,3 +1332,311 @@ def save_cycling_fit_file(session: CyclingSessionSummary, output_dir: str) -> st
     with open(filepath, "wb") as f:
         f.write(fit_bytes)
     return filepath
+
+
+# ===========================================================================
+# Lightweight Pure-Python FIT Session Summary Reader (for Activity History)
+# ===========================================================================
+
+_FIT_BASE_STRUCT = {
+    0x00: ("B", 1, 0xFF),        # enum
+    0x01: ("b", 1, 0x7F),        # sint8
+    0x02: ("B", 1, 0xFF),        # uint8
+    0x83: ("h", 2, 0x7FFF),      # sint16
+    0x84: ("H", 2, 0xFFFF),      # uint16
+    0x85: ("i", 4, 0x7FFFFFFF),  # sint32
+    0x86: ("I", 4, 0xFFFFFFFF),  # uint32
+    0x07: ("s", 1, None),        # string
+    0x88: ("f", 4, None),        # float32
+    0x89: ("d", 8, None),        # float64
+    0x0A: ("B", 1, 0x00),        # uint8z
+    0x8B: ("H", 2, 0x0000),      # uint16z
+    0x8C: ("I", 4, 0x00000000),  # uint32z
+    0x0D: ("B", 1, 0xFF),        # byte
+    0x8E: ("q", 8, 0x7FFFFFFFFFFFFFFF),
+    0x8F: ("Q", 8, 0xFFFFFFFFFFFFFFFF),
+    0x90: ("Q", 8, 0x0000000000000000),
+}
+
+_SPORT_LABELS = {
+    SPORT_RUNNING: ("run", "Run"),
+    SPORT_CYCLING: ("bike", "Bike"),
+    SPORT_WALKING: ("walk", "Walk"),
+    SPORT_ROWING: ("row", "Row"),
+    SPORT_FITNESS_EQUIPMENT: ("fitness", "Fitness"),
+}
+
+
+def _decode_fit_field_value(raw: bytes, base_type: int, endian: str):
+    if base_type == FIT_STRING:
+        return raw.split(b"\x00", 1)[0].decode("utf-8", errors="replace").strip()
+    info = _FIT_BASE_STRUCT.get(base_type)
+    if not info:
+        return None
+    fmt_char, unit_size, invalid = info
+    if len(raw) != unit_size:
+        return None
+    val = struct.unpack(endian + fmt_char, raw)[0]
+    if invalid is not None and val == invalid:
+        return None
+    return val
+
+
+def read_fit_summary(filepath: str) -> dict:
+    """
+    Lightweight zero-dependency FIT reader that extracts top-level activity
+    metadata (sport, activity name, start time, duration, distance, calories,
+    avg/max HR, avg/NP power, ascent) from any standard FIT v1/v2 file.
+    """
+    out = {
+        "sport": None,
+        "sub_sport": None,
+        "mode": "other",
+        "sport_label": "Activity",
+        "activity_name": "",
+        "start_unix_ts": None,
+        "timer_s": 0.0,
+        "elapsed_s": 0.0,
+        "distance_m": 0.0,
+        "calories_kcal": 0,
+        "avg_hr": None,
+        "max_hr": None,
+        "avg_power": None,
+        "np_watts": None,
+        "ascent_m": 0.0,
+    }
+    try:
+        with open(filepath, "rb") as f:
+            data = f.read()
+        if len(data) < 14:
+            return out
+        hdr_size = data[0]
+        if hdr_size < 12 or hdr_size > len(data) or data[8:12] != b".FIT":
+            return out
+        data_size = struct.unpack_from("<I", data, 4)[0]
+        end_pos = min(len(data), hdr_size + data_size)
+        pos = hdr_size
+
+        # local_mesg_num -> (global_num, endian, [(field_num, size, base_type)], dev_bytes)
+        defs = {}
+        sport_name = ""
+        file_created_ts = None
+
+        while pos < end_pos:
+            header = data[pos]
+            pos += 1
+            if (header & 0x80) != 0:
+                # Compressed timestamp data message
+                local_num = (header >> 5) & 0x03
+                is_def = False
+                has_dev = False
+            else:
+                is_def = bool(header & 0x40)
+                has_dev = bool(header & 0x20)
+                local_num = header & 0x0F
+
+            if is_def:
+                if pos + 5 > end_pos:
+                    break
+                arch = data[pos + 1]
+                endian = ">" if arch == 1 else "<"
+                global_num = struct.unpack_from(endian + "H", data, pos + 2)[0]
+                num_fields = data[pos + 4]
+                pos += 5
+                if pos + num_fields * 3 > end_pos:
+                    break
+                fields = []
+                for _ in range(num_fields):
+                    f_num = data[pos]
+                    f_size = data[pos + 1]
+                    f_type = data[pos + 2]
+                    fields.append((f_num, f_size, f_type))
+                    pos += 3
+                dev_bytes = 0
+                if has_dev:
+                    if pos >= end_pos:
+                        break
+                    num_dev = data[pos]
+                    pos += 1
+                    if pos + num_dev * 3 > end_pos:
+                        break
+                    for _ in range(num_dev):
+                        dev_bytes += data[pos + 1]
+                        pos += 3
+                defs[local_num] = (global_num, endian, fields, dev_bytes)
+            else:
+                d_info = defs.get(local_num)
+                if not d_info:
+                    break
+                global_num, endian, fields, dev_bytes = d_info
+                total_len = sum(sz for _, sz, _ in fields) + dev_bytes
+                if pos + total_len > end_pos:
+                    break
+                if global_num in (MESG_FILE_ID, MESG_SPORT, MESG_SESSION):
+                    cur = pos
+                    vals = {}
+                    for f_num, f_size, f_type in fields:
+                        v = _decode_fit_field_value(data[cur : cur + f_size], f_type, endian)
+                        if v is not None:
+                            vals[f_num] = v
+                        cur += f_size
+                    if global_num == MESG_FILE_ID:
+                        if 4 in vals and vals[4] > 0:
+                            file_created_ts = float(vals[4] + FIT_EPOCH_OFFSET)
+                    elif global_num == MESG_SPORT:
+                        if 0 in vals and out["sport"] is None:
+                            out["sport"] = int(vals[0])
+                        if 1 in vals and out["sub_sport"] is None:
+                            out["sub_sport"] = int(vals[1])
+                        if 3 in vals and vals[3]:
+                            sport_name = str(vals[3])
+                    elif global_num == MESG_SESSION:
+                        if 5 in vals:
+                            out["sport"] = int(vals[5])
+                        if 6 in vals:
+                            out["sub_sport"] = int(vals[6])
+                        if 2 in vals and vals[2] > 0:
+                            out["start_unix_ts"] = float(vals[2] + FIT_EPOCH_OFFSET)
+                        if 7 in vals:
+                            out["elapsed_s"] = round(vals[7] / 1000.0, 1)
+                        if 8 in vals:
+                            out["timer_s"] = round(vals[8] / 1000.0, 1)
+                        if 9 in vals:
+                            out["distance_m"] = round(vals[9] / 100.0, 1)
+                        if 11 in vals:
+                            out["calories_kcal"] = int(vals[11])
+                        if 16 in vals:
+                            out["avg_hr"] = int(vals[16])
+                        if 17 in vals:
+                            out["max_hr"] = int(vals[17])
+                        if 20 in vals:
+                            out["avg_power"] = int(vals[20])
+                        if 34 in vals:
+                            out["np_watts"] = int(vals[34])
+                        if 22 in vals:
+                            out["ascent_m"] = float(vals[22])
+                        if 110 in vals and vals[110]:
+                            out["activity_name"] = str(vals[110])
+                pos += total_len
+
+        if out["start_unix_ts"] is None and file_created_ts is not None:
+            out["start_unix_ts"] = file_created_ts
+        if not out["activity_name"] and sport_name:
+            out["activity_name"] = sport_name
+
+        mode_key, label = _SPORT_LABELS.get(out["sport"], ("other", "Activity"))
+        if mode_key == "run":
+            mode_key = "walk"
+        out["mode"] = mode_key
+        out["sport_label"] = label
+        if not out["activity_name"]:
+            out["activity_name"] = label
+    except Exception:
+        pass
+    return out
+
+
+def read_fit_power_grade_bins(filepath: str) -> dict:
+    """
+    Extracts time-weighted flat vs. climbing power stats from 1 Hz record
+    messages in a cycling FIT file to calibrate realistic route ETAs.
+    """
+    flat_sum = 0.0
+    flat_n = 0
+    climb_sum = 0.0
+    climb_n = 0
+    climb_grade_sum = 0.0
+    all_sum = 0.0
+    all_n = 0
+    try:
+        with open(filepath, "rb") as f:
+            data = f.read()
+        if len(data) < 14:
+            return {}
+        hdr_size = data[0]
+        if hdr_size < 12 or hdr_size > len(data) or data[8:12] != b".FIT":
+            return {}
+        data_size = struct.unpack_from("<I", data, 4)[0]
+        end_pos = min(len(data), hdr_size + data_size)
+        pos = hdr_size
+        defs = {}
+        while pos < end_pos:
+            header = data[pos]
+            pos += 1
+            if (header & 0x80) != 0:
+                local_num = (header >> 5) & 0x03
+                is_def = False
+                has_dev = False
+            else:
+                is_def = bool(header & 0x40)
+                has_dev = bool(header & 0x20)
+                local_num = header & 0x0F
+
+            if is_def:
+                if pos + 5 > end_pos:
+                    break
+                endian = ">" if data[pos + 1] == 1 else "<"
+                global_num = struct.unpack_from(endian + "H", data, pos + 2)[0]
+                num_fields = data[pos + 4]
+                pos += 5
+                if pos + num_fields * 3 > end_pos:
+                    break
+                fields = [
+                    (data[pos + 3 * i], data[pos + 3 * i + 1], data[pos + 3 * i + 2])
+                    for i in range(num_fields)
+                ]
+                pos += num_fields * 3
+                dev_bytes = 0
+                if has_dev:
+                    if pos >= end_pos:
+                        break
+                    num_dev = data[pos]
+                    pos += 1
+                    if pos + num_dev * 3 > end_pos:
+                        break
+                    for _ in range(num_dev):
+                        dev_bytes += data[pos + 1]
+                        pos += 3
+                defs[local_num] = (global_num, endian, fields, dev_bytes)
+            else:
+                d_info = defs.get(local_num)
+                if not d_info:
+                    break
+                global_num, endian, fields, dev_bytes = d_info
+                total_len = sum(sz for _, sz, _ in fields) + dev_bytes
+                if pos + total_len > end_pos:
+                    break
+                if global_num == MESG_RECORD:
+                    cur = pos
+                    pwr = None
+                    grd = None
+                    for f_num, f_size, f_type in fields:
+                        if f_num == 7:
+                            pwr = _decode_fit_field_value(data[cur : cur + f_size], f_type, endian)
+                        elif f_num == 9:
+                            grd = _decode_fit_field_value(data[cur : cur + f_size], f_type, endian)
+                        cur += f_size
+                    if pwr is not None and 20 <= pwr <= 1500:
+                        all_sum += pwr
+                        all_n += 1
+                        if grd is not None:
+                            gp = grd / 100.0
+                            if -2.0 <= gp <= 2.0:
+                                flat_sum += pwr
+                                flat_n += 1
+                            elif gp >= 3.0:
+                                climb_sum += pwr
+                                climb_n += 1
+                                climb_grade_sum += gp
+                pos += total_len
+    except Exception:
+        return {}
+    return {
+        "flat_sum": flat_sum,
+        "flat_n": flat_n,
+        "climb_sum": climb_sum,
+        "climb_n": climb_n,
+        "climb_grade_sum": climb_grade_sum,
+        "all_sum": all_sum,
+        "all_n": all_n,
+    }
