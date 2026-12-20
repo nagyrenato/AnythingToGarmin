@@ -54,9 +54,11 @@ if PARENT_DIR not in sys.path:
 
 from fit_encoder import (
     SPORT_CYCLING,
+    SPORT_FITNESS_EQUIPMENT,
     SPORT_ROWING,
     SPORT_RUNNING,
     SPORT_WALKING,
+    SUB_SPORT_ELLIPTICAL,
     SUB_SPORT_INDOOR_ROWING,
     SUB_SPORT_ROAD,
     SUB_SPORT_VIRTUAL_ACTIVITY,
@@ -100,6 +102,7 @@ DBUS_PROP_IFACE = "org.freedesktop.DBus.Properties"
 FTMS_SERVICE_UUID = "00001826-0000-1000-8000-00805f9b34fb"
 FTMS_FEATURE_UUID = "00002acc-0000-1000-8000-00805f9b34fb"
 TREADMILL_DATA_UUID = "00002acd-0000-1000-8000-00805f9b34fb"
+CROSS_TRAINER_DATA_UUID = "00002ace-0000-1000-8000-00805f9b34fb"
 ROWER_DATA_UUID = "00002ad1-0000-1000-8000-00805f9b34fb"
 INDOOR_BIKE_DATA_UUID = "00002ad2-0000-1000-8000-00805f9b34fb"
 SUPPORTED_SPEED_RANGE_UUID = "00002ad4-0000-1000-8000-00805f9b34fb"
@@ -183,6 +186,29 @@ ROWER_NAME_HINTS = (
     "CONCEPT2",
     "PM5",
     "MERACH",
+    "FTMS",
+)
+
+ELLIPTICAL_NAME_HINTS = (
+    "ELLIPT",
+    "CROSS",
+    "CROSSTRAIN",
+    "EL500",
+    "EL520",
+    "EL540",
+    "EL900",
+    "EL120",
+    "DOMYOS",
+    "DECATHLON",
+    "MERACH",
+    "SCHWINN",
+    "HORIZON",
+    "PROFORM",
+    "NORDIC",
+    "ICONSOLE",
+    "FITSHOW",
+    "SOLE",
+    "BOWFLEX",
     "FTMS",
 )
 
@@ -976,6 +1002,51 @@ def estimate_rowing_kcal_per_s(
     return max(0.0, bmr_s + net_mech)
 
 
+def estimate_elliptical_watts(
+    cadence_spm: float,
+    speed_kmh: float,
+    level: int = 8,
+    max_level: int = 16,
+    incline_pct: float = 0.0,
+    weight_kg: float = 85.0,
+) -> int:
+    if cadence_spm < 10.0 and speed_kmh < 0.4:
+        return 0
+    eff_spm = cadence_spm if cadence_spm >= 10.0 else max(40.0, speed_kmh * 16.0)
+    clamped = max(1, min(max(1, max_level), int(level)))
+    lvl_ratio = (clamped - 1) / max(1.0, float(max_level - 1))
+    base_w = 50.0 + lvl_ratio * 180.0 + max(0.0, incline_pct) * 4.5
+    spm_ratio = eff_spm / 120.0
+    mass_scale = (max(40.0, min(160.0, weight_kg)) / 80.0) ** 0.3
+    return max(0, min(1500, int(round(base_w * (0.65 * (spm_ratio ** 1.2) + 0.35 * (spm_ratio ** 1.8)) * mass_scale))))
+
+
+def estimate_elliptical_kcal_per_s(
+    power_watts: int,
+    cadence_spm: float,
+    speed_kmh: float,
+    weight_kg: float = 85.0,
+    hr_bpm: Optional[int] = None,
+    height_cm: float = 188.0,
+    age: int = 32,
+    sex: str = "male",
+) -> float:
+    if power_watts <= 0 and cadence_spm < 10.0 and speed_kmh < 0.3:
+        return 0.0
+    bmr_s = _mifflin_bmr_per_s(weight_kg, height_cm, age, sex)
+    mech_kcal_s = (max(0.0, float(power_watts)) / 0.23) / 4184.0
+    if hr_bpm is not None and 70 <= hr_bpm <= 220:
+        if str(sex).lower() == "female":
+            keytel_min = (-20.4022 + 0.4472 * hr_bpm - 0.1263 * weight_kg + 0.0740 * age) / 4.184
+        else:
+            keytel_min = (-55.0969 + 0.6309 * hr_bpm + 0.1988 * weight_kg + 0.2017 * age) / 4.184
+        hr_kcal_s = max(bmr_s, keytel_min / 60.0)
+        if power_watts > 15:
+            return 0.50 * (mech_kcal_s + bmr_s) + 0.50 * hr_kcal_s
+        return hr_kcal_s
+    return max(bmr_s, mech_kcal_s + bmr_s)
+
+
 # ---------------------------------------------------------------------------
 # BLE Decoders (FTMS Bike 0x2AD2, Treadmill 0x2ACD, Rower 0x2AD1, Domyos UART, HR 0x2A37)
 # ---------------------------------------------------------------------------
@@ -1004,6 +1075,79 @@ class RowerTelemetry:
     native_level: Optional[int] = None
     rower_hr_bpm: Optional[int] = None
     last_packet_ts: float = 0.0
+
+
+@dataclass
+class EllipticalTelemetry:
+    protocol_used: str = "-"
+    inst_speed_kmh: float = 0.0
+    cadence_spm: float = 0.0  # steps/min (both feet, ~2x strides/min)
+    native_strides: Optional[float] = None
+    native_distance_m: Optional[int] = None
+    incline_pct: Optional[float] = None
+    inst_power_watts: Optional[int] = None
+    native_level: Optional[int] = None
+    elliptical_hr_bpm: Optional[int] = None
+    last_packet_ts: float = 0.0
+
+
+def parse_ftms_cross_trainer_data(raw: bytes, tel: EllipticalTelemetry) -> None:
+    """Parses Bluetooth SIG FTMS 1.0 Cross Trainer Data (0x2ACE, 24-bit flags)."""
+    if len(raw) < 3:
+        return
+    tel.protocol_used = "FTMS 0x2ACE (Cross Trainer)"
+    tel.last_packet_ts = time.time()
+    flags = raw[0] | (raw[1] << 8) | (raw[2] << 16)
+    offset = 3
+    if (flags & (1 << 0)) == 0 and len(raw) >= offset + 2:
+        (raw_spd,) = struct.unpack_from("<H", raw, offset)
+        offset += 2
+        if raw_spd != 0xFFFF:
+            tel.inst_speed_kmh = raw_spd / 100.0
+    if (flags & (1 << 1)) != 0 and len(raw) >= offset + 2:
+        offset += 2
+    if (flags & (1 << 2)) != 0 and len(raw) >= offset + 3:
+        raw_d = raw[offset] | (raw[offset + 1] << 8) | (raw[offset + 2] << 16)
+        offset += 3
+        if raw_d != 0xFFFFFF:
+            tel.native_distance_m = raw_d
+    if (flags & (1 << 3)) != 0 and len(raw) >= offset + 4:
+        raw_spm, _ = struct.unpack_from("<HH", raw, offset)
+        offset += 4
+        if raw_spm != 0xFFFF:
+            tel.cadence_spm = float(raw_spm)
+    if (flags & (1 << 4)) != 0 and len(raw) >= offset + 2:
+        (raw_str,) = struct.unpack_from("<H", raw, offset)
+        offset += 2
+        if raw_str != 0xFFFF:
+            tel.native_strides = raw_str / 10.0
+    if (flags & (1 << 5)) != 0 and len(raw) >= offset + 4:
+        offset += 4
+    if (flags & (1 << 6)) != 0 and len(raw) >= offset + 4:
+        raw_inc, _ = struct.unpack_from("<hh", raw, offset)
+        offset += 4
+        if raw_inc != 0x7FFF:
+            tel.incline_pct = raw_inc / 10.0
+    if (flags & (1 << 7)) != 0 and len(raw) >= offset + 2:
+        (raw_res,) = struct.unpack_from("<h", raw, offset)
+        offset += 2
+        if raw_res != 0x7FFF and raw_res > 0:
+            lvl = int(round(raw_res / 10.0)) if raw_res > 32 else int(raw_res)
+            tel.native_level = max(1, lvl)
+    if (flags & (1 << 8)) != 0 and len(raw) >= offset + 2:
+        (raw_pwr,) = struct.unpack_from("<h", raw, offset)
+        offset += 2
+        if raw_pwr != 0x7FFF and raw_pwr >= 0:
+            tel.inst_power_watts = int(raw_pwr)
+    if (flags & (1 << 9)) != 0 and len(raw) >= offset + 2:
+        offset += 2
+    if (flags & (1 << 10)) != 0 and len(raw) >= offset + 5:
+        offset += 5
+    if (flags & (1 << 11)) != 0 and len(raw) >= offset + 1:
+        hr = raw[offset]
+        offset += 1
+        if 25 <= hr <= 240:
+            tel.elliptical_hr_bpm = int(hr)
 
 
 def parse_ftms_treadmill_data(raw: bytes, tel: TreadmillTelemetry) -> None:
@@ -1263,7 +1407,7 @@ class DiscoveredBleDevice:
         ):
             return True
         up = self.name.upper()
-        return any(h in up for h in (BIKE_NAME_HINTS + TREADMILL_NAME_HINTS + ROWER_NAME_HINTS))
+        return any(h in up for h in (BIKE_NAME_HINTS + TREADMILL_NAME_HINTS + ROWER_NAME_HINTS + ELLIPTICAL_NAME_HINTS))
 
     @property
     def is_hr_candidate(self) -> bool:
@@ -1497,6 +1641,13 @@ class BikeHrBleManager:
                             best = dev
                             if "ROW" in up or "DOMYOS" in up:
                                 break
+                    elif mode == "elliptical":
+                        if ("BIKE" in up or "TREADMILL" in up or "WALK" in up or "ROW" in up):
+                            continue
+                        if any(h in up for h in ELLIPTICAL_NAME_HINTS) or FTMS_SERVICE_UUID in dev.uuids:
+                            best = dev
+                            if "ELLIPT" in up or "CROSS" in up or "EL5" in up or "EL9" in up:
+                                break
             if best:
                 self.connect_bike(best.path)
 
@@ -1619,6 +1770,7 @@ class BikeHrBleManager:
                 if uuid in (
                     INDOOR_BIKE_DATA_UUID,
                     TREADMILL_DATA_UUID,
+                    CROSS_TRAINER_DATA_UUID,
                     ROWER_DATA_UUID,
                     FTMS_STATUS_UUID,
                     CPS_MEASUREMENT_UUID,
@@ -1692,8 +1844,8 @@ class BikeHrBleManager:
             self._last_sent_level = -1
             self._last_sent_grade = -999.0
             self._last_write_ts = 0.0
-            # Request FTMS control or send Domyos init
-            if self.ftms_cp_path:
+            # Request FTMS control (only in actively controlled modes; keep Row & Elliptical read-only)
+            if self.ftms_cp_path and self.ctrl.activity_mode in ("bike", "walk"):
                 self._write_ftms(bytes([0x00]))  # Request Control
                 GLib.timeout_add(300, lambda: (self._write_ftms(bytes([0x07])), False)[1])
             if self.prop_write_path:
@@ -1982,8 +2134,25 @@ class BikeHrBleManager:
                 self._write_ftms(bytes([0x07]))
         elif uuid == INDOOR_BIKE_DATA_UUID:
             parse_ftms_indoor_bike_data(raw, self.ctrl.bike_tel)
+            if self.ctrl.activity_mode == "elliptical":
+                et = self.ctrl.elliptical_tel
+                bt = self.ctrl.bike_tel
+                et.protocol_used = "FTMS 0x2AD2 (Bike Fallback)"
+                et.last_packet_ts = time.time()
+                et.inst_speed_kmh = bt.inst_speed_kmh
+                et.cadence_spm = bt.cadence_rpm * 2.0
+                if bt.native_distance_m is not None:
+                    et.native_distance_m = bt.native_distance_m
+                if bt.power_watts is not None:
+                    et.inst_power_watts = bt.power_watts
+                if bt.resistance_level is not None:
+                    et.native_level = bt.resistance_level
+                if bt.bike_hr_bpm is not None:
+                    et.elliptical_hr_bpm = bt.bike_hr_bpm
         elif uuid == TREADMILL_DATA_UUID:
             parse_ftms_treadmill_data(raw, self.ctrl.walk_tel)
+        elif uuid == CROSS_TRAINER_DATA_UUID:
+            parse_ftms_cross_trainer_data(raw, self.ctrl.elliptical_tel)
         elif uuid == ROWER_DATA_UUID:
             parse_ftms_rower_data(raw, self.ctrl.row_tel)
         elif uuid == CPS_MEASUREMENT_UUID and len(raw) >= 4:
@@ -2022,6 +2191,14 @@ class BikeHrBleManager:
                     self.ctrl.row_tel.inst_pace_500m_s = 500.0 / spd_mps if spd_mps > 0.2 else None
                 if frame[14] > 0:
                     self.ctrl.row_tel.native_level = int(frame[14])
+            elif self.ctrl.activity_mode == "elliptical":
+                et = self.ctrl.elliptical_tel
+                et.protocol_used = "Domyos UART (0xF0 0xBC)"
+                et.last_packet_ts = time.time()
+                et.inst_speed_kmh = raw_spd / 10.0
+                et.cadence_spm = float(frame[9]) * 2.0
+                if frame[14] > 0:
+                    et.native_level = int(frame[14])
             else:
                 self.ctrl.bike_tel.inst_speed_kmh = raw_spd / 10.0
                 self.ctrl.bike_tel.cadence_rpm = float(frame[9])
@@ -2203,7 +2380,7 @@ _SETTING_ENUMS = {
     "resistance_mode": ("level", "auto", "sim"),
     "sex": ("male", "female"),
 }
-_SETTING_STRINGS = ("preferred_bike", "preferred_treadmill", "preferred_rower", "preferred_hr")
+_SETTING_STRINGS = ("preferred_bike", "preferred_treadmill", "preferred_rower", "preferred_elliptical", "preferred_hr")
 
 
 def _validate_setting(key: str, value: Any) -> Tuple[bool, Any]:
@@ -2273,6 +2450,7 @@ class RideController:
             "preferred_bike": "",
             "preferred_treadmill": "",
             "preferred_rower": "",
+            "preferred_elliptical": "",
             "preferred_hr": "VENU 4",
         }
         self._load_config()
@@ -2294,11 +2472,12 @@ class RideController:
             self.bearing_deg = 0.0
             self.grade_pct = 0.0
 
-        # Hardware telemetry (shared BLE slot across Bike / Treadmill / Rower + Garmin Venu 4 HR)
-        self.activity_mode: str = "bike"  # "bike" | "walk" | "row"
+        # Hardware telemetry (shared BLE slot across Bike / Treadmill / Rower / Elliptical + Garmin Venu 4 HR)
+        self.activity_mode: str = "bike"  # "bike" | "walk" | "row" | "elliptical"
         self.bike_tel = BikeTelemetry()
         self.walk_tel = TreadmillTelemetry()
         self.row_tel = RowerTelemetry()
+        self.elliptical_tel = EllipticalTelemetry()
         self.bike_connected: bool = False
         self.bike_name: str = "Simulated Equipment" if simulation_mode else "Not Connected"
         self.bike_status: str = "Simulation Mode" if simulation_mode else "Scanning for Equipment..."
@@ -2321,6 +2500,13 @@ class RideController:
         self._walk_steps_tracker = _NativeCounterTracker(max_step=40.0, stall_timeout_s=6.0)
         self._row_dist_tracker = _NativeCounterTracker(max_step=40.0, stall_timeout_s=6.0)
         self._row_strokes_tracker = _NativeCounterTracker(max_step=15.0, stall_timeout_s=8.0)
+        self.elliptical_level: int = 8
+        self.elliptical_max_level: int = 16
+        self.elliptical_incline_pct: float = 0.0
+        self.elliptical_spm: int = 0
+        self.elliptical_steps_total: float = 0.0
+        self._elliptical_dist_tracker = _NativeCounterTracker(max_step=40.0, stall_timeout_s=6.0)
+        self._elliptical_steps_tracker = _NativeCounterTracker(max_step=40.0, stall_timeout_s=6.0)
 
         self.hr_connected: bool = False
         self.hr_name: str = "Simulated Venu 4" if simulation_mode else "Not Connected"
@@ -2431,6 +2617,8 @@ class RideController:
             return "preferred_treadmill"
         if mode == "row":
             return "preferred_rower"
+        if mode == "elliptical":
+            return "preferred_elliptical"
         return "preferred_bike"
 
     def save_preferred_ble_device(self, role: str, dev_path: str) -> None:
@@ -2821,9 +3009,9 @@ class RideController:
                 "hr": self.hr_bpm,
                 "pwr": int(self.power_watts),
                 "spd": round(self.speed_kmh, 2),
-                "inc": round(self.walk_target_incline_pct, 1) if self.activity_mode == "walk" else round(self.grade_pct, 1),
+                "inc": round(self.walk_target_incline_pct, 1) if self.activity_mode == "walk" else (round(self.elliptical_incline_pct, 1) if self.activity_mode == "elliptical" else round(self.grade_pct, 1)),
                 "split": round(self.row_split_500m_s, 1) if self.row_split_500m_s else None,
-                "spm": int(self.row_spm if self.activity_mode == "row" else self.walk_cadence_spm),
+                "spm": int(self.row_spm if self.activity_mode == "row" else (self.elliptical_spm if self.activity_mode == "elliptical" else self.walk_cadence_spm)),
             }
         )
 
@@ -2958,6 +3146,11 @@ class RideController:
             sub_sport = SUB_SPORT_INDOOR_ROWING
             act_name = "Indoor Rowing"
             total_steps = int(round(self.row_strokes_total))
+        elif self.activity_mode == "elliptical":
+            sport = SPORT_FITNESS_EQUIPMENT
+            sub_sport = SUB_SPORT_ELLIPTICAL
+            act_name = "Elliptical"
+            total_steps = int(round(self.elliptical_steps_total))
         else:
             sport = SPORT_RUNNING if self.walk_sport == "running" else SPORT_WALKING
             sub_sport = SUB_SPORT_VIRTUAL_ACTIVITY
@@ -3055,7 +3248,7 @@ class RideController:
         self.ble.stop()
 
     def set_activity_mode(self, mode: str) -> Dict[str, Any]:
-        if mode not in ("bike", "walk", "row"):
+        if mode not in ("bike", "walk", "row", "elliptical"):
             return {"ok": False, "error": "Invalid mode"}
         need_ble_switch = False
         with self.lock:
@@ -3084,6 +3277,9 @@ class RideController:
             self.row_strokes_total = 0.0
             self.row_split_500m_s = None
             self.row_best_split_500m_s = None
+            self.elliptical_spm = 0
+            self.elliptical_steps_total = 0.0
+            self.elliptical_incline_pct = 0.0
             self._reset_live_analytics()
             self._screen_inhibitor.set_active(False)
             self.last_event = f"Switched mode to {mode.upper()}"
@@ -3184,10 +3380,15 @@ class RideController:
                 self.walk_steps_total = 0.0
                 self.row_strokes_total = 0.0
                 self.row_best_split_500m_s = None
+                self.elliptical_steps_total = 0.0
                 self._walk_dist_tracker.reset(self.walk_tel.native_distance_m)
                 self._walk_steps_tracker.reset(self.walk_tel.native_steps)
                 self._row_dist_tracker.reset(self.row_tel.native_distance_m)
                 self._row_strokes_tracker.reset(self.row_tel.native_strokes)
+                self._elliptical_dist_tracker.reset(self.elliptical_tel.native_distance_m)
+                self._elliptical_steps_tracker.reset(
+                    self.elliptical_tel.native_strides * 2.0 if self.elliptical_tel.native_strides is not None else None
+                )
                 self._reset_live_analytics()
                 self.auto_paused = False
                 self._inactive_since_ts = None
@@ -3215,6 +3416,8 @@ class RideController:
                         self.ble.send_treadmill_start()
                         self.ble.send_treadmill_speed(self.walk_target_speed_kmh)
                     self.last_event = f"{'Auto-started' if auto else 'Started'} Virtual {self.walk_sport.title()}"
+                elif self.activity_mode == "elliptical":
+                    self.last_event = "Auto-started Elliptical" if auto else "Elliptical started"
                 else:
                     self.last_event = "Auto-started Indoor Rowing" if auto else "Indoor Rowing started"
                 self.ride_state = "RIDING"
@@ -3296,6 +3499,53 @@ class RideController:
                 self._close_lap(trigger=0)
                 self.last_event = f"Lap {len(self.laps)} recorded"
             return {"ok": True, "laps": len(self.laps)}
+
+    def discard_workout(self) -> Dict[str, Any]:
+        with self.lock:
+            if self.ride_state not in ("RIDING", "PAUSED"):
+                return {"ok": False, "message": "No active workout to discard"}
+            mode = self.activity_mode
+            if mode == "walk":
+                self.ble.send_treadmill_stop()
+            self.ride_state = "IDLE"
+            self.auto_paused = False
+            self._inactive_since_ts = None
+            self._active_since_ts = None
+            self._screen_inhibitor.set_active(False)
+
+            self.session_elapsed_s = 0.0
+            self.session_timer_s = 0.0
+            self.session_distance_m = 0.0
+            self.route_dist_m = 0.0
+            self._route_reversed = False
+            self.session_calories_kcal = 0.0
+            self.session_ascent_m = 0.0
+            self.session_descent_m = 0.0
+            self.session_work_j = 0.0
+            self.samples = []
+            self.walk_samples = []
+            self.laps = []
+            self.pause_events = []
+            self._last_record_sec = -1
+            self.walk_steps_total = 0.0
+            self.row_strokes_total = 0.0
+            self.row_best_split_500m_s = None
+            self.elliptical_steps_total = 0.0
+            self._walk_dist_tracker.reset(self.walk_tel.native_distance_m)
+            self._walk_steps_tracker.reset(self.walk_tel.native_steps)
+            self._row_dist_tracker.reset(self.row_tel.native_distance_m)
+            self._row_strokes_tracker.reset(self.row_tel.native_strokes)
+            self._elliptical_dist_tracker.reset(self.elliptical_tel.native_distance_m)
+            self._elliptical_steps_tracker.reset(
+                self.elliptical_tel.native_strides * 2.0 if self.elliptical_tel.native_strides is not None else None
+            )
+            self._reset_live_analytics()
+            if mode == "bike" and self.route:
+                self.lat, self.lon, self.elev_m, self.bearing_deg, self.grade_pct = self.route.sample_at_distance(0.0)
+                self._last_elev_m = self.elev_m
+            self._clear_checkpoint()
+            self.last_event = "Workout discarded (not saved)"
+        return {"ok": True, "message": "Workout discarded (not saved)"}
 
     def stop_and_save(self, upload_to_garmin: bool = True) -> Dict[str, Any]:
         # M4: Resolve Garmin watch profile outside self.lock so network latency never stalls SSE/HTTP
@@ -3440,6 +3690,7 @@ class RideController:
                 "preferred_bike",
                 "preferred_treadmill",
                 "preferred_rower",
+                "preferred_elliptical",
                 "preferred_hr",
             ):
                 if k in patch:
@@ -3725,6 +3976,138 @@ class RideController:
             self.speed_kmh = 0.0
             self.session_elapsed_s = now - self.session_start_ts
 
+    def _tick_elliptical_mode(self, now: float, dt: float, sim_phase: float) -> None:
+        weight_kg = float(self.settings.get("weight_kg", 85.0))
+        height_cm = float(self.settings.get("height_cm", 188.0))
+
+        if self.simulation_mode:
+            if self.ride_state == "RIDING":
+                self.elliptical_spm = int(round(124 + 8.0 * math.sin(sim_phase * 0.45)))
+                self.elliptical_incline_pct = 2.0
+                self.speed_kmh = round(7.2 + 0.8 * math.sin(sim_phase * 0.45), 1)
+                self.power_watts = estimate_elliptical_watts(
+                    float(self.elliptical_spm), self.speed_kmh, self.elliptical_level, self.elliptical_max_level,
+                    self.elliptical_incline_pct, weight_kg,
+                )
+                target_hr = 118 + self.power_watts * 0.25 + 3.0 * math.cos(sim_phase * 0.3)
+                prev_hr = self.hr_bpm if self.hr_bpm is not None else 112
+                self.hr_bpm = int(round(prev_hr + (target_hr - prev_hr) * 0.06))
+            else:
+                self.elliptical_spm = 0
+                self.speed_kmh = 0.0
+                self.power_watts = 0
+                if self.hr_bpm is None:
+                    self.hr_bpm = 70
+        else:
+            fresh = (now - self.elliptical_tel.last_packet_ts) < 4.0
+            if fresh:
+                self.elliptical_spm = int(round(self.elliptical_tel.cadence_spm))
+                if self.elliptical_tel.native_level is not None:
+                    self.elliptical_level = max(1, min(self.elliptical_max_level, int(self.elliptical_tel.native_level)))
+                if self.elliptical_tel.incline_pct is not None:
+                    self.elliptical_incline_pct = float(self.elliptical_tel.incline_pct)
+                raw_spd = float(self.elliptical_tel.inst_speed_kmh)
+                if raw_spd > 0.1:
+                    self.speed_kmh = raw_spd
+                elif self.elliptical_spm >= 10:
+                    # Estimate virtual speed from elliptical stride cadence (~0.95 m per step)
+                    self.speed_kmh = round((self.elliptical_spm * 0.95 * 60.0) / 1000.0, 1)
+                else:
+                    self.speed_kmh = 0.0
+                self.power_watts = (
+                    int(self.elliptical_tel.inst_power_watts)
+                    if self.elliptical_tel.inst_power_watts is not None
+                    else estimate_elliptical_watts(
+                        float(self.elliptical_spm), self.speed_kmh, self.elliptical_level, self.elliptical_max_level,
+                        self.elliptical_incline_pct, weight_kg,
+                    )
+                )
+            else:
+                self.elliptical_spm = 0
+                self.speed_kmh = 0.0
+                self.power_watts = 0
+            if (now - self.hr_last_ts) > 10.0:
+                self.hr_bpm = self.elliptical_tel.elliptical_hr_bpm if fresh else None
+
+        self.grade_pct = self.elliptical_incline_pct
+        self.cadence_rpm = self.elliptical_spm
+        self.target_level = self.elliptical_level
+        self._power_ticks.append((now, self.power_watts))
+        self._handle_auto_start_pause(
+            now,
+            is_active=(self.elliptical_spm >= 20 or self.speed_kmh >= 1.0 or self.power_watts >= 15),
+            is_idle=(self.elliptical_spm < 8 and self.speed_kmh < 0.3 and self.power_watts < 10),
+        )
+
+        if self.ride_state == "RIDING":
+            v_mps = self.speed_kmh / 3.6
+            ds_int = v_mps * dt
+            self.session_elapsed_s = now - self.session_start_ts
+            self.session_timer_s += dt
+            new_dist = self._elliptical_dist_tracker.update(
+                self.session_distance_m,
+                ds_int,
+                None if self.simulation_mode else self.elliptical_tel.native_distance_m,
+                now,
+                is_moving=(self.elliptical_spm >= 10 or self.speed_kmh >= 0.4),
+            )
+            ds = max(0.0, new_dist - self.session_distance_m)
+            self.session_distance_m = new_dist
+            self.session_work_j += self.power_watts * dt
+            if self.elliptical_incline_pct > 0:
+                self.session_ascent_m += ds * (self.elliptical_incline_pct / 100.0)
+            native_steps = (
+                None if (self.simulation_mode or self.elliptical_tel.native_strides is None)
+                else self.elliptical_tel.native_strides * 2.0
+            )
+            self.elliptical_steps_total = self._elliptical_steps_tracker.update(
+                self.elliptical_steps_total,
+                (self.elliptical_spm / 60.0) * dt,
+                native_steps,
+                now,
+                is_moving=(self.elliptical_spm >= 10 or self.speed_kmh >= 0.4),
+            )
+            self.session_calories_kcal += (
+                estimate_elliptical_kcal_per_s(
+                    self.power_watts,
+                    float(self.elliptical_spm),
+                    self.speed_kmh,
+                    weight_kg,
+                    self.hr_bpm,
+                    height_cm,
+                    age=int(self.settings.get("age", 32)),
+                    sex=str(self.settings.get("sex", "male")),
+                )
+                * dt
+            )
+            rec_sec = int(self.session_timer_s)
+            if rec_sec > self._last_record_sec:
+                self._last_record_sec = rec_sec
+                self._record_1hz_power_analytics(self.power_watts)
+                self._push_chart_point(now)
+                self.walk_samples.append(
+                    WalkRecordSample(
+                        unix_timestamp=now,
+                        elapsed_s=self.session_timer_s,
+                        speed_kmh=self.speed_kmh,
+                        distance_m=self.session_distance_m,
+                        incline_pct=self.elliptical_incline_pct,
+                        altitude_m=80.0 + self.session_ascent_m,
+                        heart_rate_bpm=self.hr_bpm,
+                        cadence_spm=self.elliptical_spm if self.elliptical_spm > 0 else None,
+                        power_watts=self.power_watts,
+                        resistance_level=self.elliptical_level if (self.simulation_mode or self.elliptical_tel.native_level is not None) else None,
+                        calories_kcal=int(round(self.session_calories_kcal)),
+                        steps_total=int(round(self.elliptical_steps_total)),
+                    )
+                )
+                if (now - self._last_checkpoint_ts) >= CHECKPOINT_INTERVAL_S and len(self.walk_samples) >= 5:
+                    self._last_checkpoint_ts = now
+                    self._write_checkpoint_fit()
+        elif self.ride_state == "PAUSED":
+            self.speed_kmh = 0.0
+            self.session_elapsed_s = now - self.session_start_ts
+
     def _physics_loop(self) -> None:
         tick = 0.2
         dt = tick
@@ -3740,11 +4123,13 @@ class RideController:
                 now = time.time()
                 sim_phase += dt
 
-                if self.activity_mode in ("walk", "row"):
+                if self.activity_mode in ("walk", "row", "elliptical"):
                     if self.activity_mode == "walk":
                         self._tick_walk_mode(now, dt, sim_phase)
-                    else:
+                    elif self.activity_mode == "row":
                         self._tick_row_mode(now, dt, sim_phase)
+                    else:
+                        self._tick_elliptical_mode(now, dt, sim_phase)
                     payload = self.get_telemetry_snapshot()
                     skip_bike = True
 
@@ -4020,6 +4405,15 @@ class RideController:
             "row_dist_per_stroke_m": dist_per_stroke,
             "native_row_dist_active": self._row_dist_tracker.active,
             "native_row_strokes_active": self._row_strokes_tracker.active,
+            # Elliptical metrics (read-only resistance reported by machine)
+            "elliptical_level": int(self.elliptical_level) if self.simulation_mode else self.elliptical_tel.native_level,
+            "elliptical_max_level": int(self.elliptical_max_level),
+            "elliptical_incline_pct": round(self.elliptical_incline_pct, 1),
+            "elliptical_spm": int(self.elliptical_spm),
+            "elliptical_steps": int(round(self.elliptical_steps_total)),
+            "elliptical_protocol": self.elliptical_tel.protocol_used,
+            "native_elliptical_dist_active": self._elliptical_dist_tracker.active,
+            "native_elliptical_steps_active": self._elliptical_steps_tracker.active,
             "unsynced_count": unsynced_count,
             "bike_connected": self.bike_connected or self.simulation_mode,
             "bike_name": self.bike_name,
@@ -4433,6 +4827,10 @@ def make_handler(controller: RideController):
                 if path == "/api/ride/stop":
                     upload = bool(body.get("upload", True))
                     self._send_json(controller.stop_and_save(upload_to_garmin=upload))
+                    return
+
+                if path == "/api/ride/discard":
+                    self._send_json(controller.discard_workout())
                     return
 
                 if path == "/api/resistance/offset":

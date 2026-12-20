@@ -1,0 +1,787 @@
+{
+  "physics_steady": [
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": -10.0,
+      "speed_mps": 13.479374
+    },
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": -5.0,
+      "speed_mps": 10.301781
+    },
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": -3.0,
+      "speed_mps": 8.708116
+    },
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": -1.0,
+      "speed_mps": 3.895166
+    },
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": 0.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": 2.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": 5.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": 10.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 81.5,
+      "power": 0,
+      "grade": 15.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": -10.0,
+      "speed_mps": 14.799404
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": -5.0,
+      "speed_mps": 12.291179
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": -3.0,
+      "speed_mps": 11.189427
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": -1.0,
+      "speed_mps": 8.820619
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": 0.0,
+      "speed_mps": 7.590187
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": 2.0,
+      "speed_mps": 5.30974
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": 5.0,
+      "speed_mps": 3.130115
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": 10.0,
+      "speed_mps": 1.726209
+    },
+    {
+      "mass": 81.5,
+      "power": 150,
+      "grade": 15.0,
+      "speed_mps": 1.184071
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": -10.0,
+      "speed_mps": 15.351631
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": -5.0,
+      "speed_mps": 13.028145
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": -3.0,
+      "speed_mps": 12.029789
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": -1.0,
+      "speed_mps": 9.930644
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": 0.0,
+      "speed_mps": 8.854917
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": 2.0,
+      "speed_mps": 6.792784
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": 5.0,
+      "speed_mps": 4.444468
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": 10.0,
+      "speed_mps": 2.560691
+    },
+    {
+      "mass": 81.5,
+      "power": 225,
+      "grade": 15.0,
+      "speed_mps": 1.769547
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": -10.0,
+      "speed_mps": 15.982312
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": -5.0,
+      "speed_mps": 13.832204
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": -3.0,
+      "speed_mps": 12.923761
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": -1.0,
+      "speed_mps": 11.041362
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": 0.0,
+      "speed_mps": 10.084406
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": 2.0,
+      "speed_mps": 8.218731
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": 5.0,
+      "speed_mps": 5.861784
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": 10.0,
+      "speed_mps": 3.573287
+    },
+    {
+      "mass": 81.5,
+      "power": 320,
+      "grade": 15.0,
+      "speed_mps": 2.500039
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": -10.0,
+      "speed_mps": 14.437658
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": -5.0,
+      "speed_mps": 11.034161
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": -3.0,
+      "speed_mps": 9.327198
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": -1.0,
+      "speed_mps": 4.172084
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": 0.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": 2.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": 5.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": 10.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 93.5,
+      "power": 0,
+      "grade": 15.0,
+      "speed_mps": 0.0
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": -10.0,
+      "speed_mps": 15.614905
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": -5.0,
+      "speed_mps": 12.836981
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": -3.0,
+      "speed_mps": 11.602239
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": -1.0,
+      "speed_mps": 8.910844
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": 0.0,
+      "speed_mps": 7.500084
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": 2.0,
+      "speed_mps": 4.952591
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": 5.0,
+      "speed_mps": 2.776794
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": 10.0,
+      "speed_mps": 1.509352
+    },
+    {
+      "mass": 93.5,
+      "power": 150,
+      "grade": 15.0,
+      "speed_mps": 1.033149
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": -10.0,
+      "speed_mps": 16.119934
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": -5.0,
+      "speed_mps": 13.52805
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": -3.0,
+      "speed_mps": 12.402138
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": -1.0,
+      "speed_mps": 10.009648
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": 0.0,
+      "speed_mps": 8.775958
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": 2.0,
+      "speed_mps": 6.445569
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": 5.0,
+      "speed_mps": 3.998776
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": 10.0,
+      "speed_mps": 2.247017
+    },
+    {
+      "mass": 93.5,
+      "power": 225,
+      "grade": 15.0,
+      "speed_mps": 1.5459
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": -10.0,
+      "speed_mps": 16.703393
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": -5.0,
+      "speed_mps": 14.290646
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": -3.0,
+      "speed_mps": 13.261473
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": -1.0,
+      "speed_mps": 11.111702
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": 0.0,
+      "speed_mps": 10.014084
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": 2.0,
+      "speed_mps": 7.892935
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": 5.0,
+      "speed_mps": 5.35824
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": 10.0,
+      "speed_mps": 3.153871
+    },
+    {
+      "mass": 93.5,
+      "power": 320,
+      "grade": 15.0,
+      "speed_mps": 2.188809
+    }
+  ],
+  "physics_steps": [
+    {
+      "step": 0,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 0.495842
+    },
+    {
+      "step": 1,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 0.991446
+    },
+    {
+      "step": 2,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 1.408357
+    },
+    {
+      "step": 3,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 1.718964
+    },
+    {
+      "step": 4,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 1.977489
+    },
+    {
+      "step": 5,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 2.203245
+    },
+    {
+      "step": 6,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 2.405835
+    },
+    {
+      "step": 7,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 2.590875
+    },
+    {
+      "step": 8,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 2.761987
+    },
+    {
+      "step": 9,
+      "power": 240.0,
+      "grade": 0.0,
+      "dt": 0.2,
+      "speed_mps": 2.921676
+    },
+    {
+      "step": 10,
+      "power": 240.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 2.958617
+    },
+    {
+      "step": 11,
+      "power": 240.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 2.993409
+    },
+    {
+      "step": 12,
+      "power": 240.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 3.026219
+    },
+    {
+      "step": 13,
+      "power": 240.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 3.057198
+    },
+    {
+      "step": 14,
+      "power": 240.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 3.086478
+    },
+    {
+      "step": 15,
+      "power": 0.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 2.956044
+    },
+    {
+      "step": 16,
+      "power": 0.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 2.82604
+    },
+    {
+      "step": 17,
+      "power": 0.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 2.696446
+    },
+    {
+      "step": 18,
+      "power": 0.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 2.567241
+    },
+    {
+      "step": 19,
+      "power": 0.0,
+      "grade": 6.0,
+      "dt": 0.2,
+      "speed_mps": 2.438406
+    }
+  ],
+  "physiology": [
+    {
+      "kind": "bike",
+      "p": 220,
+      "hr": 145,
+      "w": 80.0,
+      "h": 182.0,
+      "age": 32,
+      "sex": "male",
+      "kcal_s": 0.2377157
+    },
+    {
+      "kind": "bike",
+      "p": 220,
+      "hr": 145,
+      "w": 80.0,
+      "h": 182.0,
+      "age": 50,
+      "sex": "male",
+      "kcal_s": 0.2421004
+    },
+    {
+      "kind": "bike",
+      "p": 180,
+      "hr": 145,
+      "w": 62.0,
+      "h": 168.0,
+      "age": 32,
+      "sex": "female",
+      "kcal_s": 0.18100883
+    },
+    {
+      "kind": "bike",
+      "p": 200,
+      "hr": null,
+      "w": 85.0,
+      "h": 188.0,
+      "age": 32,
+      "sex": "male",
+      "kcal_s": 0.22081497
+    },
+    {
+      "kind": "bike",
+      "p": 0,
+      "hr": 110,
+      "w": 85.0,
+      "h": 188.0,
+      "age": 32,
+      "sex": "male",
+      "kcal_s": 0.14999402
+    },
+    {
+      "kind": "walk",
+      "spd": 5.0,
+      "inc": 0.0,
+      "w": 85.0,
+      "hr": 95,
+      "h": 188.0,
+      "run": false,
+      "age": 32,
+      "sex": "male",
+      "kcal_s": 0.07818732,
+      "watts": 100,
+      "cad": 104
+    },
+    {
+      "kind": "walk",
+      "spd": 5.5,
+      "inc": 4.0,
+      "w": 72.0,
+      "hr": 120,
+      "h": 175.0,
+      "run": false,
+      "age": 38,
+      "sex": "female",
+      "kcal_s": 0.11044938,
+      "watts": 137,
+      "cad": 122
+    },
+    {
+      "kind": "walk",
+      "spd": 9.5,
+      "inc": 1.0,
+      "w": 80.0,
+      "hr": 155,
+      "h": 182.0,
+      "run": true,
+      "age": 30,
+      "sex": "male",
+      "kcal_s": 0.24299855,
+      "watts": 200,
+      "cad": 161
+    },
+    {
+      "kind": "row",
+      "split": 120.0,
+      "spm": 26.0,
+      "lvl": 8,
+      "w": 85.0,
+      "hr": 145,
+      "h": 188.0,
+      "age": 32,
+      "sex": "male",
+      "watts": 203,
+      "kcal_s": 0.23374379
+    },
+    {
+      "kind": "row",
+      "split": null,
+      "spm": 24.0,
+      "lvl": 10,
+      "w": 70.0,
+      "hr": 130,
+      "h": 172.0,
+      "age": 36,
+      "sex": "female",
+      "watts": 168,
+      "kcal_s": 0.19170655
+    }
+  ],
+  "ble": {
+    "bike_hex": "6402b20cac001200eb008e",
+    "bike_expected": {
+      "speed_kmh": 32.5,
+      "cadence_rpm": 86.0,
+      "resistance": 18,
+      "power": 235,
+      "hr": 142
+    },
+    "walk_hex": "0c010802280300230000006c",
+    "walk_expected": {
+      "speed_kmh": 5.2,
+      "distance_m": 808,
+      "incline_pct": 3.5,
+      "hr": 108
+    },
+    "row_hex": "ac00349100e803007d00b6000a00",
+    "row_expected": {
+      "spm": 26.0,
+      "strokes": 145,
+      "distance_m": 1000,
+      "pace_500m_s": 125.0,
+      "power": 182,
+      "level": 10
+    },
+    "hr_hex": "10949f01",
+    "hr_expected": {
+      "hr_bpm": 148,
+      "rr_ms": 405
+    },
+    "domyos_ad_21_hex": "f0adffffffffffffffff15ffffffffffff0001ffffffa2",
+    "domyos_rx_hex": "f0bc00000000013b00540000000013000000000000000000004f",
+    "cross_trainer_hex": "dc09003903e80300840080008f022d0078005a009e0090",
+    "cross_trainer_expected": {
+      "speed_kmh": 8.25,
+      "distance_m": 1000,
+      "cadence_spm": 132.0,
+      "strides": 65.5,
+      "incline_pct": 4.5,
+      "level": 9,
+      "power": 158,
+      "hr": 144
+    }
+  },
+  "fit_crc_hello": 14785,
+  "cycling_fit_b64": "DiBECIMDAAAuRklUwzFAAAAAAAYDBIwEBIYBAoQCAoQFAoQAAQAAziFCzYCXdUUBACMSAAAEQQAAFwAH/QSGAwSMAgKEBAKEBQKEAAECGQEAAYCXdUXOIULNAQAjEigHAAVHAAAMAAMAAQABAQADGAcHAjpHb2xkZW4gUmlkZQAAAAAAAAAAAAAAAABCAAAVAAT9BIYAAQABAQAEAQICgJd1RQAAAEMAABQADv0EhgAEhQEEhQUEhkkEhk4EhgYChAIChAcChAkCgyEChAMBAgQBAgoBAgOAl3VFCBrkIEahUg4AAAAAKCMAAFQLAAAoI1QL3ACWAAAAjFUSA4GXdUWxHuQgRqFSDoQDAAAoIwAAVgsAACgjVgvhAJYAAQCNVRIDgpd1RVoj5CBGoVIOCAcAACgjAABXCwAAKCNXC+YAlgACAI5VEgODl3VFAyjkIEahUg6MCgAAKCMAAFgLAAAoI1gL6wCWAAMAj1USA4SXdUWsLOQgRqFSDhAOAAAoIwAAWgsAACgjWgvwAJYABACQVRIChZd1RQAEAEQAABMAHv0EhgIEhgMEhQQEhQUEhQYEhQcEhggEhgkEhikEhm4Ehm8Ehv4ChAsChA0ChA4ChBMChBQChBUChBYChCEChAABAAEBAA8BAhABAhEBAhIBAhgBABkBACcBAASFl3VFgJd1RQga5CBGoVIOrCzkIEahUg6IEwAAiBMAAJQRAABMBAAAKCMAACgjAAAAAAIAKCMoI+YA8AACAAAA5gAJAY6QVVUHAjpFAAASAC79BIYCBIYDBIUEBIUHBIYIBIYJBIYdBIUeBIUfBIUgBIUwBIZ8BIZ9BIZ+BIZ/BIaABIb+AoQLAoQOAoQPAoQUAoQVAoQWAoQXAoQZAoQaAoQiAoQjAoQkAoQxAoQyAoRHAoQ0AoM3AoM4AoMAAQABAQAFAQAGAQAQAQIRAQISAQITAQIcAQBuGAcFhZd1RYCXdUUIGuQgRqFSDogTAACIEwAAlBEAAKws5CBGoVIOCBrkIEahUg5MBAAAKCMAACgjAABXCwAAVAsAAFoLAAAAAAIAKCMoI+YA8AACAAAAAAABAOYAAQDoA1cLWgtUC5YAlgCWAAgBAjqOkFVVAEdvbGRlbiBSaWRlAAAAAAAAAAAAAAAAAEYAACIAB/0EhgAEhgUEhgEChAIBAAMBAAQBAAaFl3VFiBMAAJWldUUBAAAaAf29",
+  "walk_fit_b64": "DiBECM8CAAAuRklU15RAAAAAAAYDBIwEBIYBAoQCAoQFAoQAAQAAziFCzYCXdUUBACMSAAAEQQAAFwAH/QSGAwSMAgKEBAKEBQKEAAECGQEAAYCXdUXOIULNAQAjEigHAAVHAAAMAAMAAQABAQADGAcHCzpWaXJ0dWFsIFdhbGsAAAAAAAAAAAAAAABCAAAVAAT9BIYAAQABAQAEAQICgJd1RQAAAEMAABQADP0EhgUEhkkEhk4EhgYChAIChAcChAkCgyEChAMBAgQBAgoBAgOAl3VFAAAAAG0FAABUCwAAbQVUC1QAyAABAGA7/wOBl3VFjAAAAG0FAABUCwAAbQVUC1QAyAABAGE7/wOCl3VFGAEAAG0FAABUCwAAbQVUC1QAyAABAGI7/wODl3VFpAEAAG0FAABVCwAAbQVVC1QAyAABAGM7/wOEl3VFMAIAAG0FAABVCwAAbQVVC1QAyAABAGQ7/wKFl3VFAAQARAAAEwAZ/QSGAgSGBwSGCASGCQSGCgSGbgSGbwSG/gKECwKEDQKEDgKEEwKEFAKEFQKEFgKEAAEAAQEADwECEAECEQECEgECGAEAGQEAJwEABIWXdUWAl3VFiBMAAIgTAAC8AgAABQAAAHgFAAB4BQAAAAABAHgFeAVUAFQAAAAAAAkBYmQ7OwcLOkUAABIAHf0EhgIEhgcEhggEhgkEhgoEhikEhnwEhn0Ehv4ChAsChA4ChA8ChBQChBUChBYChBcChBkChBoChAABAAEBAAUBAAYBABABAhEBAhIBAhMBAhwBAG4YBwWFl3VFgJd1RYgTAACIEwAAvAIAAAUAAACkAQAAeAUAAHgFAAAAAAEAeAV4BVQAVAAAAAAAAAABAAgBCzpiZDs7AFZpcnR1YWwgV2FsawAAAAAAAAAAAAAAAEYAACIAB/0EhgAEhgUEhgEChAIBAAMBAAQBAAaFl3VFiBMAAJWldUUBAAAaAWL9",
+  "elliptical_physiology": [
+    {
+      "spm": 120.0,
+      "spd": 7.5,
+      "lvl": 8,
+      "inc": 2.0,
+      "hr": 145,
+      "w": 85.0,
+      "h": 188.0,
+      "age": 32,
+      "sex": "male",
+      "watts": 146,
+      "kcal_s": 0.20565715704793663
+    },
+    {
+      "spm": 135.0,
+      "spd": 8.8,
+      "lvl": 12,
+      "inc": 5.0,
+      "hr": null,
+      "w": 85.0,
+      "h": 188.0,
+      "age": 32,
+      "sex": "male",
+      "watts": 246,
+      "kcal_s": 0.27727574064837135
+    },
+    {
+      "spm": 110.0,
+      "spd": 6.2,
+      "lvl": 6,
+      "inc": 0.0,
+      "hr": 138,
+      "w": 62.0,
+      "h": 168.0,
+      "age": 29,
+      "sex": "female",
+      "watts": 90,
+      "kcal_s": 0.12561392337345245
+    }
+  ],
+  "elliptical_fit_b64": "DiBECM8CAAAuRklU15RAAAAAAAYDBIwEBIYBAoQCAoQFAoQAAQAAziFCzYCXdUUBACMSAAAEQQAAFwAH/QSGAwSMAgKEBAKEBQKEAAECGQEAAYCXdUXOIULNAQAjEigHAAVHAAAMAAMAAQABAQADGAcHBA9FbGxpcHRpY2FsAAAAAAAAAAAAAAAAAABCAAAVAAT9BIYAAQABAQAEAQICgJd1RQAAAEMAABQADP0EhgUEhkkEhk4EhgYChAIChAcChAkCgyEChAMBAgQBAgoBAgOAl3VFAAAAAOYIAABUCwAA5ghUC5QALAEAAIg/CQOBl3VF5AAAAOYIAABUCwAA5ghUC5QALAEBAIk/CQOCl3VFyAEAAOYIAABVCwAA5ghVC5QALAECAIo/CQODl3VFrAIAAOYIAABVCwAA5ghVC5QALAEDAIs/CQOEl3VFkAMAAOYIAABVCwAA5ghVC5QALAEEAIw/CQKFl3VFAAQARAAAEwAZ/QSGAgSGBwSGCASGCQSGCgSGbgSGbwSG/gKECwKEDQKEDgKEEwKEFAKEFQKEFgKEAAEAAQEADwECEAECEQECEgECGAEAGQEAJwEABIWXdUWAl3VFiBMAAIgTAAB0BAAABQAAAOgIAADoCAAAAAACAOgI6AiUAJQAAAAAAAkBiow/PwcED0UAABIAHf0EhgIEhgcEhggEhgkEhgoEhikEhnwEhn0Ehv4ChAsChA4ChA8ChBQChBUChBYChBcChBkChBoChAABAAEBAAUBAAYBABABAhEBAhIBAhMBAhwBAG4YBwWFl3VFgJd1RYgTAACIEwAAdAQAAAUAAADkAgAA6AgAAOgIAAAAAAIA6AjoCJQAlAAAAAAAAAABAAgBBA+KjD8/AEVsbGlwdGljYWwAAAAAAAAAAAAAAAAAAEYAACIAB/0EhgAEhgUEhgEChAIBAAMBAAQBAAaFl3VFiBMAAJWldUUBAAAaAUEj"
+}

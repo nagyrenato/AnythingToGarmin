@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>RouteRide — 3D Auto-Resistance Cycling</title>
+<title>RouteRide — Auto-Resistance Cycling</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <style>
@@ -380,6 +380,7 @@
     <button class="mode-btn active" id="modeBtnBike" onclick="switchActivityMode('bike')">Bike</button>
     <button class="mode-btn" id="modeBtnWalk" onclick="switchActivityMode('walk')">Walk</button>
     <button class="mode-btn" id="modeBtnRow" onclick="switchActivityMode('row')">Row</button>
+    <button class="mode-btn" id="modeBtnElliptical" onclick="switchActivityMode('elliptical')">Elliptical</button>
   </div>
 
   <div class="hud-metrics" id="bikeHudMetrics">
@@ -633,6 +634,7 @@
         <button class="chart-range-btn" data-filter="bike" onclick="setHistoryFilter('bike')">Bike</button>
         <button class="chart-range-btn" data-filter="walk" onclick="setHistoryFilter('walk')">Walk</button>
         <button class="chart-range-btn" data-filter="row" onclick="setHistoryFilter('row')">Row</button>
+        <button class="chart-range-btn" data-filter="elliptical" onclick="setHistoryFilter('elliptical')">Elliptical</button>
       </div>
     </div>
     <div class="hist-list" id="activityHistoryList">
@@ -659,8 +661,8 @@
   </div>
   <div class="controls">
     <button class="btn primary" id="btnStartPause" onclick="toggleStartPause()">▶ Start</button>
-    <button class="btn danger" onclick="stopAndSave()" title="Stop, Save FIT & Upload to Garmin">■ Stop & Garmin</button>
-    <button class="btn" id="btnCam" onclick="cycleCamera()" title="Camera Mode (C)">3D Chase</button>
+    <button class="btn danger" onclick="openStopModal()" title="Finish, Save Locally, or Discard Workout">■ Stop</button>
+    <button class="btn" id="btnCam" onclick="cycleCamera()" title="Camera Mode (C)">2D Follow</button>
   </div>
 </div>
 
@@ -737,7 +739,7 @@
     </div>
     <div class="ctrl-group">
       <button class="btn primary" id="wBtnStart" onclick="toggleStartPause()">▶ Start</button>
-      <button class="btn danger" onclick="stopAndSave()">■ Stop & Garmin</button>
+      <button class="btn danger" onclick="openStopModal()">■ Stop</button>
     </div>
   </div>
 </section>
@@ -803,10 +805,95 @@
     </div>
     <div class="ctrl-group">
       <button class="btn primary" id="rBtnStart" onclick="toggleStartPause()">▶ Start</button>
-      <button class="btn danger" onclick="stopAndSave()">■ Stop & Garmin</button>
+      <button class="btn danger" onclick="openStopModal()">■ Stop</button>
     </div>
   </div>
 </section>
+
+<!-- Elliptical / Cross Trainer Dashboard (No Map) -->
+<section class="indoor-dash" id="ellipticalDashboard">
+  <div class="dash-grid">
+    <div class="dash-card">
+      <span class="lbl">Speed</span>
+      <span class="big"><span id="eSpeed">0.0</span><span class="unit">km/h</span></span>
+      <span class="sub" id="ePace">Pace --:-- /km</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Cadence</span>
+      <span class="big"><span id="eSpm">0</span><span class="unit">spm</span></span>
+      <span class="sub" id="eSteps">0 steps</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Power <span class="zone-badge" id="eZPwr">--</span></span>
+      <span class="big" id="ePwrWrap"><span id="ePower">0</span><span class="unit">W</span></span>
+      <span class="sub" id="eWork">0.0 kJ</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Garmin HR <span class="zone-badge" id="eZHr">--</span></span>
+      <span class="big" id="eHrWrap"><span id="eHr">--</span><span class="unit">bpm</span></span>
+      <span class="sub">Venu 4 Broadcast</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Distance</span>
+      <span class="big"><span id="eDist">0.00</span><span class="unit">km</span></span>
+      <span class="sub" id="eTime">Active 00:00</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Elapsed Time</span>
+      <span class="big" id="eElapsed">00:00</span>
+      <span class="sub" id="eElapsedSub">Active 00:00</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Calories &amp; Climb</span>
+      <span class="big"><span id="eKcal">0</span><span class="unit">kcal</span></span>
+      <span class="sub" id="eClimb">Incline 0.0% · ↑0m</span>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-head">
+      <div class="chart-legend">
+        <span><i class="legend-sw" style="background:#ef4444;"></i>HR (bpm)</span>
+        <span><i class="legend-sw" style="background:#f59e0b;"></i>Power (W)</span>
+        <span><i class="legend-sw" style="background:#38bdf8;"></i>Speed (km/h)</span>
+      </div>
+      <div class="chart-ranges" id="ellipticalChartRanges">
+        <button class="chart-range-btn active" data-win="300" onclick="setChartWindow(300)">5m</button>
+        <button class="chart-range-btn" data-win="600" onclick="setChartWindow(600)">10m</button>
+        <button class="chart-range-btn" data-win="0" onclick="setChartWindow(0)">All</button>
+      </div>
+    </div>
+    <canvas class="chart-canvas" id="ellipticalChart"></canvas>
+  </div>
+  <div class="dash-bar">
+    <div class="ctrl-group">
+      <span class="tag">Elliptical Resistance (Read-Only)</span>
+      <span class="ctrl-val" id="eLvl">--</span>
+    </div>
+    <div class="ctrl-group">
+      <button class="btn primary" id="eBtnStart" onclick="toggleStartPause()">▶ Start</button>
+      <button class="btn danger" onclick="openStopModal()">■ Stop</button>
+    </div>
+  </div>
+</section>
+
+<!-- Finish / Stop Workout Modal -->
+<div class="modal-backdrop" id="stopModal" onclick="if(event.target===this)closeStopModal()">
+  <div class="summary-card" style="max-width:420px;">
+    <div class="summary-title">
+      <span>Finish Workout</span>
+      <span class="hint" id="stopStats" style="font-family:var(--mono);"></span>
+    </div>
+    <p class="hint" style="margin:0 0 14px 0;line-height:1.45;">
+      Choose whether to upload this workout to Garmin Connect, keep only a local <code>.fit</code> copy, or discard it completely.
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <button class="btn primary" onclick="confirmStop('upload')">⬆ Save &amp; Upload to Garmin</button>
+      <button class="btn" onclick="confirmStop('local')">💾 Save Locally Only (No Upload)</button>
+      <button class="btn danger" onclick="confirmStop('discard')">🗑 Discard Workout (Don't Save)</button>
+      <button class="btn sm" style="margin-top:4px;opacity:0.85;" onclick="closeStopModal()">Cancel (Keep Going)</button>
+    </div>
+  </div>
+</div>
 
 <!-- Post-Ride Summary Modal -->
 <div class="modal-backdrop" id="summaryModal" onclick="if(event.target===this)closeSummary()">
@@ -837,8 +924,8 @@ let waypoints = [];
 let wpMarkers = [];
 let distStart = null;
 let distMarker = null;
-let cameraMode = '3d'; // '3d' | '2d' | 'free'
-let chaseZoom = 17.0;
+let cameraMode = '2d'; // '2d' | 'free'
+let followZoom = 15.5;
 let activityMode = 'bike'; // 'bike' | 'walk' | 'row'
 let powerSmoothMode = localStorage.getItem('atg_power_smooth') || '3s'; // '3s' | '10s' | '1s'
 let chartWindowSec = 300; // 300 (5m) | 600 (10m) | 0 (All)
@@ -883,46 +970,12 @@ function fmtTime(sec) {
 }
 
 // ---------------------------------------------------------------------------
-// MapLibre GL 3D Virtual-World Map Initialization
+// MapLibre GL 2D Map Initialization
 // ---------------------------------------------------------------------------
-function getChasePadding() {
-  return { top: Math.round(window.innerHeight * 0.28), bottom: 45, left: 0, right: 0 };
-}
-
-function getChaseZoom() {
-  return chaseZoom;
-}
-
-function setup3DWorldLayers() {
+function setupMapLayers() {
   if (!map) return;
 
-  // Crisp 3D Sky Dome (blends horizon cleanly without black far-plane band)
-  try {
-    map.setSky({
-      'sky-color': '#2563eb',
-      'sky-horizon-blend': 0.55,
-      'horizon-color': '#dbeafe',
-      'horizon-fog-blend': 0.8,
-      'fog-color': '#dbeafe',
-      'fog-ground-blend': 0.35
-    });
-  } catch (e) {}
-
-  // 3D Terrain DEM (AWS Terrarium, exaggerated 1.6x so hills visibly rise ahead)
-  if (!map.getSource('terrain-dem')) {
-    map.addSource('terrain-dem', {
-      type: 'raster-dem',
-      tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
-      encoding: 'terrarium',
-      tileSize: 256,
-      maxzoom: 15
-    });
-  }
-  try {
-    map.setTerrain({ source: 'terrain-dem', exaggeration: 1.6 });
-  } catch (e) {}
-
-  // Route Ribbon layers (slightly wider/glowing for street-level 3D visibility)
+  // Route Ribbon layers
   if (!map.getSource('route-segments')) {
     map.addSource('route-segments', {
       type: 'geojson',
@@ -935,7 +988,7 @@ function setup3DWorldLayers() {
       type: 'line',
       source: 'route-segments',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': '#0b0f17', 'line-width': 14, 'line-opacity': 0.65 }
+      paint: { 'line-color': '#0b0f17', 'line-width': 11, 'line-opacity': 0.65 }
     });
   }
   if (!map.getLayer('route-line')) {
@@ -944,11 +997,11 @@ function setup3DWorldLayers() {
       type: 'line',
       source: 'route-segments',
       layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-width': 8, 'line-opacity': 0.92 }
+      paint: { 'line-color': ['get', 'color'], 'line-width': 6.5, 'line-opacity': 0.92 }
     });
   }
 
-  // Rear-view 3D cyclist avatar with live power-zone glow ring
+  // Cyclist marker with live power-zone glow ring
   if (!riderMarker) {
     const el = document.createElement('div');
     el.className = 'rider-marker';
@@ -976,7 +1029,9 @@ function initMap() {
     zoom: 13.5,
     pitch: 0,
     bearing: 0,
-    maxPitch: 85,
+    maxPitch: 0,
+    pitchWithRotate: false,
+    dragRotate: false,
     antialias: true
   });
 
@@ -1000,19 +1055,19 @@ function initMap() {
   });
 
   map.on('style.load', () => {
-    setup3DWorldLayers();
+    setupMapLayers();
   });
 
   map.on('load', () => {
     if (routeData) renderRouteOnMap(routeData, true);
   });
 
-  // Let user freely adjust 3D Chase zoom with mouse wheel or trackpad without snapping back
+  // Let user freely adjust 2D Follow zoom with mouse wheel or trackpad without snapping back
   map.on('wheel', (e) => {
-    if (activityMode === 'bike' && cameraMode === '3d' && lastTel && lastTel.ride_state === 'RIDING') {
+    if (activityMode === 'bike' && cameraMode === '2d' && lastTel && lastTel.ride_state === 'RIDING') {
       e.preventDefault();
       const step = Math.max(-0.4, Math.min(0.4, -e.originalEvent.deltaY * 0.0025));
-      chaseZoom = Math.max(14.0, Math.min(19.0, chaseZoom + step));
+      followZoom = Math.max(12.0, Math.min(18.5, followZoom + step));
     }
   });
 
@@ -1180,7 +1235,7 @@ function renderRouteOnMap(route, fitBounds = false) {
 }
 
 // ---------------------------------------------------------------------------
-// 60 FPS Smooth 3D Virtual-World Chase Camera Loop
+// 60 FPS Smooth 2D Follow Camera Loop
 // ---------------------------------------------------------------------------
 function enterChaseCamera(snapPos = false) {
   if (!map) return;
@@ -1190,24 +1245,14 @@ function enterChaseCamera(snapPos = false) {
     animPos.lon = targetPos.lon;
     animPos.bearing = targetPos.bearing;
   }
-  if (cameraMode === '3d') {
-    map.setPadding(getChasePadding());
-    map.jumpTo({
-      center: [animPos.lon, animPos.lat],
-      bearing: animPos.bearing,
-      pitch: 66,
-      zoom: chaseZoom
-    });
-  } else if (cameraMode === '2d') {
-    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+  if (cameraMode === '2d') {
     map.jumpTo({
       center: [animPos.lon, animPos.lat],
       bearing: 0,
       pitch: 0,
-      zoom: 15.5
+      zoom: followZoom
     });
-  } else {
-    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
   }
 }
 
@@ -1221,31 +1266,22 @@ function animateCamera() {
 
     riderMarker.setLngLat([animPos.lon, animPos.lat]);
 
-    if (lastTel && lastTel.ride_state === 'RIDING' && cameraMode !== 'free') {
-      if (cameraMode === '3d') {
-        map.jumpTo({
-          center: [animPos.lon, animPos.lat],
-          bearing: animPos.bearing,
-          pitch: 66,
-          zoom: chaseZoom
-        });
-      } else if (cameraMode === '2d') {
-        map.jumpTo({
-          center: [animPos.lon, animPos.lat],
-          bearing: 0,
-          pitch: 0,
-          zoom: 15.5
-        });
-      }
+    if (lastTel && lastTel.ride_state === 'RIDING' && cameraMode === '2d') {
+      map.jumpTo({
+        center: [animPos.lon, animPos.lat],
+        bearing: 0,
+        pitch: 0,
+        zoom: followZoom
+      });
     }
   }
   requestAnimationFrame(animateCamera);
 }
 
 function cycleCamera() {
-  const modes = ['3d', '2d', 'free'];
+  const modes = ['2d', 'free'];
   cameraMode = modes[(modes.indexOf(cameraMode) + 1) % modes.length];
-  const labels = { '3d': '3D Chase', '2d': '2D Follow', 'free': 'Free Map' };
+  const labels = { '2d': '2D Follow', 'free': 'Free Map' };
   document.getElementById('btnCam').textContent = labels[cameraMode];
   enterChaseCamera(false);
 }
@@ -1517,6 +1553,7 @@ function setChartWindow(sec) {
   });
   if (activityMode === 'walk') drawSessionChart('walkChart', 'walk');
   if (activityMode === 'row') drawSessionChart('rowChart', 'row');
+  if (activityMode === 'elliptical') drawSessionChart('ellipticalChart', 'elliptical');
 }
 
 function recordChartSample(t) {
@@ -1540,9 +1577,9 @@ function recordChartSample(t) {
     hr: t.hr_bpm != null ? t.hr_bpm : null,
     pwr: t.power_watts || 0,
     spd: t.speed_kmh || 0,
-    inc: t.walk_target_incline_pct ?? 0,
+    inc: t.activity_mode === 'elliptical' ? (t.elliptical_incline_pct ?? 0) : (t.walk_target_incline_pct ?? 0),
     split: t.row_split_500m_s || null,
-    spm: t.activity_mode === 'row' ? (t.row_spm || 0) : (t.walk_cadence_spm || 0),
+    spm: t.activity_mode === 'row' ? (t.row_spm || 0) : (t.activity_mode === 'elliptical' ? (t.elliptical_spm || 0) : (t.walk_cadence_spm || 0)),
   });
   if (chartPoints.length > 900) chartPoints.shift();
 }
@@ -1641,6 +1678,12 @@ function drawSessionChart(canvasId, mode) {
     drawSeries(p => p.inc, 0, maxInc, '#22c55e', false, 'rgba(34,197,94,0.10)');
     drawSeries(p => p.spd, 0, maxSpd, '#38bdf8', false, 'rgba(56,189,248,0.10)');
     drawSeries(p => p.hr, 55, maxHr, '#ef4444', false);
+  } else if (mode === 'elliptical') {
+    const maxPwr = Math.max(250, ...pts.map(p => p.pwr || 0)) * 1.1;
+    const maxSpd = Math.max(10, ...pts.map(p => p.spd || 0)) * 1.1;
+    drawSeries(p => p.pwr, 0, maxPwr, '#f59e0b', false, 'rgba(245,158,11,0.10)');
+    drawSeries(p => p.spd, 0, maxSpd, '#38bdf8', false, 'rgba(56,189,248,0.10)');
+    drawSeries(p => p.hr, 60, maxHr, '#ef4444', false);
   } else {
     const maxPwr = Math.max(250, ...pts.map(p => p.pwr || 0)) * 1.1;
     const validSplits = pts.map(p => p.split).filter(s => s && s > 60 && s < 360);
@@ -1731,7 +1774,7 @@ function applyTelemetry(t) {
   document.getElementById('mKcal').textContent = t.calories_kcal || 0;
 
   // Status pills
-  const eqModeLabel = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : 'Bike');
+  const eqModeLabel = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : (activityMode === 'elliptical' ? 'Elliptical' : 'Bike'));
   document.getElementById('dotBike').className = 'dot ' + (t.bike_connected ? 'ok' : 'warn');
   document.getElementById('lblBike').textContent = t.simulation_mode ? `Sim ${eqModeLabel}` : (t.bike_connected ? t.bike_name.slice(0, 14) : `No ${eqModeLabel}`);
   document.getElementById('dotHr').className = 'dot ' + (t.hr_connected && t.hr_bpm ? 'hr' : (t.hr_connected ? 'ok' : 'warn'));
@@ -1772,6 +1815,7 @@ function applyTelemetry(t) {
   btnSP.textContent = spLabel;
   document.getElementById('wBtnStart').textContent = spLabel;
   document.getElementById('rBtnStart').textContent = spLabel;
+  document.getElementById('eBtnStart').textContent = spLabel;
 
   // Only update DOM for the currently active mode
   if (activityMode === 'walk') {
@@ -1820,6 +1864,29 @@ function applyTelemetry(t) {
     renderZoneBadge(document.getElementById('rZPwr'), document.getElementById('rPwrWrap'), pZone, `${t.power_watts}W / ${ftp}W FTP`);
     renderZoneBadge(document.getElementById('rZHr'), document.getElementById('rHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
     drawSessionChart('rowChart', 'row');
+  } else if (activityMode === 'elliptical') {
+    document.getElementById('eSpeed').textContent = t.speed_kmh.toFixed(1);
+    document.getElementById('ePace').textContent =
+      t.speed_kmh > 0.4 ? `Pace ${fmtTime(3600 / t.speed_kmh)} /km` : 'Pace --:-- /km';
+    document.getElementById('eSpm').textContent = t.elliptical_spm || 0;
+    document.getElementById('eSteps').textContent =
+      `${t.elliptical_steps || 0} steps` + (t.native_elliptical_steps_active ? ' · Console' : '');
+    document.getElementById('ePower').textContent = t.power_watts || 0;
+    document.getElementById('eWork').textContent = `${(t.work_kj ?? 0).toFixed(1)} kJ`;
+    document.getElementById('eHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
+    document.getElementById('eDist').textContent = (t.distance_m / 1000).toFixed(2);
+    document.getElementById('eTime').textContent =
+      `Active ${fmtTime(t.timer_s)}` + (t.native_elliptical_dist_active ? ' · Console' : '');
+    document.getElementById('eElapsed').textContent = fmtTime(t.elapsed_s);
+    document.getElementById('eElapsedSub').textContent = `Active ${fmtTime(t.timer_s)}`;
+    document.getElementById('eKcal').textContent = t.calories_kcal || 0;
+    document.getElementById('eClimb').textContent =
+      `Incline ${(t.elliptical_incline_pct ?? 0).toFixed(1)}% · ↑${Math.round(t.ascent_m || 0)}m`;
+    document.getElementById('eLvl').textContent =
+      t.elliptical_level != null ? `Lvl ${t.elliptical_level} / ${t.elliptical_max_level || 16}` : '--';
+    renderZoneBadge(document.getElementById('eZPwr'), document.getElementById('ePwrWrap'), pZone, `${t.power_watts}W / ${ftp}W FTP`);
+    renderZoneBadge(document.getElementById('eZHr'), document.getElementById('eHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
+    drawSessionChart('ellipticalChart', 'elliptical');
   } else {
     drawElevationProfile(t.route_dist_m);
   }
@@ -1888,6 +1955,7 @@ function applyActivityModeUI(mode) {
   document.getElementById('modeBtnBike').classList.toggle('active', mode === 'bike');
   document.getElementById('modeBtnWalk').classList.toggle('active', mode === 'walk');
   document.getElementById('modeBtnRow').classList.toggle('active', mode === 'row');
+  document.getElementById('modeBtnElliptical').classList.toggle('active', mode === 'elliptical');
 
   const isBike = mode === 'bike';
   document.getElementById('map').style.visibility = isBike ? 'visible' : 'hidden';
@@ -1895,6 +1963,7 @@ function applyActivityModeUI(mode) {
   document.getElementById('bikeHudBottom').style.display = isBike ? '' : 'none';
   document.getElementById('walkDashboard').classList.toggle('active', mode === 'walk');
   document.getElementById('rowDashboard').classList.toggle('active', mode === 'row');
+  document.getElementById('ellipticalDashboard').classList.toggle('active', mode === 'elliptical');
   document.getElementById('tabRoute').style.display = isBike ? '' : 'none';
   if (!isBike) {
     document.getElementById('drawer').classList.add('hidden');
@@ -1935,7 +2004,7 @@ function showRideSummary(res) {
     ['Avg / NP Power', `${s.avg_power_w || 0} / ${s.np_watts || 0} W`],
     ['Avg / Max HR', s.avg_hr_bpm ? `${s.avg_hr_bpm} / ${s.max_hr_bpm} bpm` : '--'],
     [
-      s.activity_mode === 'walk' ? 'Steps' : (s.activity_mode === 'row' ? 'Strokes' : 'Avg Cadence'),
+      (s.activity_mode === 'walk' || s.activity_mode === 'elliptical') ? 'Steps' : (s.activity_mode === 'row' ? 'Strokes' : 'Avg Cadence'),
       s.activity_mode === 'bike' ? `${s.avg_cadence_rpm || 0} rpm` : `${s.total_steps || 0}`,
     ],
     ['Elevation', `↑${Math.round(s.ascent_m || 0)}m · ↓${Math.round(s.descent_m || 0)}m`],
@@ -1949,7 +2018,9 @@ function showRideSummary(res) {
   const stEl = document.getElementById('sumStatus');
   stEl.textContent = res.message || (res.uploaded ? 'Uploaded to Garmin Connect' : 'Saved locally');
   stEl.className = 'summary-status' + (res.uploaded ? '' : ' warn');
-  document.getElementById('btnSumRetry').style.display = res.uploaded ? 'none' : '';
+  const retryBtn = document.getElementById('btnSumRetry');
+  retryBtn.style.display = res.uploaded ? 'none' : '';
+  retryBtn.textContent = res.message === 'Saved locally' ? 'Upload to Garmin' : 'Retry Garmin Upload';
   document.getElementById('summaryModal').classList.add('open');
 }
 
@@ -1965,10 +2036,42 @@ async function retryFromSummary() {
   if (res.ok) document.getElementById('btnSumRetry').style.display = 'none';
 }
 
-async function stopAndSave() {
-  const label = activityMode === 'bike' ? 'GPS + cycling .FIT' : (activityMode === 'walk' ? 'Virtual Walk .FIT' : 'Indoor Rowing .FIT');
-  showToast(`Saving ${label} & uploading to Garmin Connect...`, 6000);
-  const res = await apiPost('/api/ride/stop', { upload: true });
+function openStopModal() {
+  if (!lastTel || (lastTel.ride_state !== 'RIDING' && lastTel.ride_state !== 'PAUSED')) {
+    showToast('No active workout');
+    return;
+  }
+  const distStr = activityMode === 'row'
+    ? `${Math.round(lastTel.distance_m || 0)} m`
+    : `${((lastTel.distance_m || 0) / 1000).toFixed(2)} km`;
+  document.getElementById('stopStats').textContent = `${fmtTime(lastTel.timer_s || 0)} · ${distStr}`;
+  document.getElementById('stopModal').classList.add('open');
+}
+
+function closeStopModal() {
+  document.getElementById('stopModal').classList.remove('open');
+}
+
+async function confirmStop(action) {
+  closeStopModal();
+  if (action === 'discard') {
+    const res = await apiPost('/api/ride/discard', {});
+    if (res.ok) {
+      chartPoints = [];
+      lastChartSec = -1;
+      showToast('Workout discarded (not saved)', 3000);
+    } else {
+      showToast(res.message || 'Nothing to discard');
+    }
+    return;
+  }
+  await stopAndSave(action === 'upload');
+}
+
+async function stopAndSave(upload = true) {
+  const label = activityMode === 'bike' ? 'GPS + cycling .FIT' : (activityMode === 'walk' ? 'Virtual Walk .FIT' : (activityMode === 'elliptical' ? 'Elliptical .FIT' : 'Indoor Rowing .FIT'));
+  showToast(upload ? `Saving ${label} & uploading to Garmin Connect...` : `Saving ${label} locally (no upload)...`, 6000);
+  const res = await apiPost('/api/ride/stop', { upload });
   if (res.ok) {
     if (res.rider_profile) {
       riderProfile = res.rider_profile;
@@ -2048,7 +2151,7 @@ async function searchPlace() {
     div.className = 'list-item';
     div.textContent = item.name.slice(0, 62);
     div.onclick = () => {
-      map.flyTo({ center: [item.lon, item.lat], zoom: 13.5, pitch: 45 });
+      map.flyTo({ center: [item.lon, item.lat], zoom: 13.5, pitch: 0 });
       distStart = [item.lat, item.lon];
       if (distMarker) distMarker.remove();
       distMarker = new maplibregl.Marker({ color: '#38bdf8' }).setLngLat([item.lon, item.lat]).addTo(map);
@@ -2268,6 +2371,7 @@ async function scanBle() {
 function getPreferredEqKey(mode) {
   if (mode === 'walk') return 'preferred_treadmill';
   if (mode === 'row') return 'preferred_rower';
+  if (mode === 'elliptical') return 'preferred_elliptical';
   return 'preferred_bike';
 }
 
@@ -2276,7 +2380,7 @@ function renderPreferredBleRows() {
   const eqVal = (savedSettings[eqKey] || '').trim();
   const eqRow = document.getElementById('prefEqRow');
   const eqLbl = document.getElementById('prefEqLbl');
-  const modeLbl = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : 'Bike');
+  const modeLbl = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : (activityMode === 'elliptical' ? 'Elliptical' : 'Bike'));
   if (eqRow && eqLbl) {
     eqRow.style.display = eqVal ? '' : 'none';
     eqLbl.textContent = `★ Saved ${modeLbl}: ${eqVal}`;
