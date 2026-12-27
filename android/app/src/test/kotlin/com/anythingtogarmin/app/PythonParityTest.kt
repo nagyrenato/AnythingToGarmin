@@ -2,7 +2,6 @@ package com.anythingtogarmin.app
 
 import com.anythingtogarmin.app.ble.BikeTelemetry
 import com.anythingtogarmin.app.ble.DomyosRxParser
-import com.anythingtogarmin.app.ble.EllipticalTelemetry
 import com.anythingtogarmin.app.ble.FtmsParsers
 import com.anythingtogarmin.app.ble.RowerTelemetry
 import com.anythingtogarmin.app.ble.TreadmillTelemetry
@@ -12,7 +11,6 @@ import com.anythingtogarmin.app.domain.Physiology
 import com.anythingtogarmin.app.domain.RiderSettings
 import com.anythingtogarmin.app.fit.CyclingRecordSample
 import com.anythingtogarmin.app.fit.CyclingSessionSummary
-import com.anythingtogarmin.app.fit.FitConstants
 import com.anythingtogarmin.app.fit.FitEncoder
 import com.anythingtogarmin.app.fit.WalkRecordSample
 import com.anythingtogarmin.app.fit.WalkSessionSummary
@@ -250,64 +248,5 @@ class PythonParityTest {
         val s50 = RiderSettings(difficultyPct = 50.0, baseLevel = 18, gradeSensitivity = 1.0)
         // -10% * 0.5 = -5% effective -> * 0.6 = -3 -> 15.0
         assertEquals(15.0, CyclingPhysics.desiredResistanceLevel(-10.0, s50).second, 1e-6)
-    }
-
-    @Test
-    fun ellipticalParityMatchesPythonExactly() {
-        val f = loadFixtures()
-        val ble = f.getJSONObject("ble")
-        val et = EllipticalTelemetry()
-        FtmsParsers.parseFtmsCrossTrainerData(hexToBytes(ble.getString("cross_trainer_hex")), et)
-        val exp = ble.getJSONObject("cross_trainer_expected")
-        assertEquals(exp.getDouble("speed_kmh"), et.instSpeedKmh, 1e-4)
-        assertEquals(exp.getInt("distance_m"), et.nativeDistanceM)
-        assertEquals(exp.getDouble("cadence_spm"), et.cadenceSpm, 1e-4)
-        assertEquals(exp.getDouble("strides"), et.nativeStrides!!, 1e-4)
-        assertEquals(exp.getDouble("incline_pct"), et.inclinePct!!, 1e-4)
-        assertEquals(exp.getInt("level"), et.nativeLevel)
-        assertEquals(exp.getInt("power"), et.instPowerWatts)
-        assertEquals(exp.getInt("hr"), et.ellipticalHrBpm)
-
-        val phys = f.getJSONArray("elliptical_physiology")
-        for (i in 0 until phys.length()) {
-            val row = phys.getJSONObject(i)
-            val hr = if (row.isNull("hr")) null else row.getInt("hr")
-            val w = Physiology.estimateEllipticalWatts(
-                row.getDouble("spm"), row.getDouble("spd"), row.getInt("lvl"), 16, row.getDouble("inc"), row.getDouble("w")
-            )
-            assertEquals("Elliptical watts mismatch $i", row.getInt("watts"), w)
-            val k = Physiology.estimateEllipticalKcalPerSec(
-                w, row.getDouble("spm"), row.getDouble("spd"), row.getDouble("w"),
-                hr, row.getDouble("h"), row.getInt("age"), row.getString("sex")
-            )
-            assertEquals("Elliptical kcal mismatch $i", row.getDouble("kcal_s"), k, 1e-6)
-        }
-
-        val pyFit = Base64.getDecoder().decode(f.getString("elliptical_fit_b64"))
-        val pySum = FitEncoder.readFitSummary(pyFit)
-        assertEquals("elliptical", pySum.mode)
-        assertEquals("Elliptical", pySum.sportLabel)
-        assertEquals(FitConstants.SPORT_FITNESS_EQUIPMENT, pySum.sport)
-        assertEquals(FitConstants.SUB_SPORT_ELLIPTICAL, pySum.subSport)
-
-        val ktFit = FitEncoder.encodeWalkFitBytes(
-            WalkSessionSummary(
-                startUnixTs = 1796400000.0, endUnixTs = 1796400005.0,
-                totalElapsedS = 5.0, totalTimerS = 5.0, totalDistanceM = 11.4,
-                totalCaloriesKcal = 2, totalAscentM = 0.3, totalDescentM = 0.0,
-                totalSteps = 10, totalWorkJoules = 740, activityName = "Elliptical",
-                sport = FitConstants.SPORT_FITNESS_EQUIPMENT, subSport = FitConstants.SUB_SPORT_ELLIPTICAL,
-                samples = (0 until 5).map { i ->
-                    WalkRecordSample(1796400000.0 + i, i.toDouble(), 8.2, i * 2.28, 3.0, 80.0 + i * 0.06, 136 + i, 126, 148, 9, i, i * 2)
-                },
-            )
-        )
-        assertEquals(pyFit.size, ktFit.size)
-        val crc = FitEncoder.fitCrc16(ktFit.copyOfRange(0, ktFit.size - 2))
-        val stored = (ktFit[ktFit.size - 2].toInt() and 0xFF) or ((ktFit[ktFit.size - 1].toInt() and 0xFF) shl 8)
-        assertEquals(crc, stored)
-        val ktSum = FitEncoder.readFitSummary(ktFit)
-        assertEquals("elliptical", ktSum.mode)
-        assertEquals("Elliptical", ktSum.activityName)
     }
 }

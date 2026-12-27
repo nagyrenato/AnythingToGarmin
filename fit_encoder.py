@@ -69,7 +69,6 @@ SUB_SPORT_GENERIC = 0
 SUB_SPORT_TREADMILL = 1
 SUB_SPORT_ROAD = 7
 SUB_SPORT_INDOOR_ROWING = 14
-SUB_SPORT_ELLIPTICAL = 15
 SUB_SPORT_INDOOR_WALKING = 30
 SUB_SPORT_VIRTUAL_ACTIVITY = 58
 
@@ -647,8 +646,6 @@ def save_walk_fit_file(session: WalkSessionSummary, output_dir: str) -> str:
     )
     if session.sport == SPORT_ROWING:
         sport_prefix = "indoor_rowing"
-    elif session.sport == SPORT_FITNESS_EQUIPMENT and session.sub_sport == SUB_SPORT_ELLIPTICAL:
-        sport_prefix = "elliptical"
     elif session.sport == SPORT_WALKING:
         sport_prefix = "virtual_walk"
     else:
@@ -1528,9 +1525,7 @@ def read_fit_summary(filepath: str) -> dict:
             out["activity_name"] = sport_name
 
         mode_key, label = _SPORT_LABELS.get(out["sport"], ("other", "Activity"))
-        if out["sport"] == SPORT_FITNESS_EQUIPMENT and out["sub_sport"] == SUB_SPORT_ELLIPTICAL:
-            mode_key, label = ("elliptical", "Elliptical")
-        elif mode_key == "run":
+        if mode_key == "run":
             mode_key = "walk"
         out["mode"] = mode_key
         out["sport_label"] = label

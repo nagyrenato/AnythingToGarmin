@@ -215,7 +215,7 @@ fun AnythingToGarminApp(
                                 if (err != null) showToast(err)
                                 else if (m != ActivityMode.BIKE && drawerTab == DrawerTab.ROUTE) drawerTab = DrawerTab.DEVICES
                             }
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                            .padding(horizontal = 11.dp, vertical = 5.dp),
                     ) {
                         Text(m.label, color = if (active) Color.White else Color(0xFF94A3B8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
@@ -499,7 +499,7 @@ private fun IndoorDashboard(
     onStartPause: () -> Unit,
     onStopSave: () -> Unit,
 ) {
-    val mode = state.activityMode
+    val isWalk = state.activityMode == ActivityMode.WALK
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -509,93 +509,60 @@ private fun IndoorDashboard(
     ) {
         // Wide 4-column landscape metric grid
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (mode) {
-                ActivityMode.WALK -> {
-                    val pace = if (state.speedKmh > 0.4) "Pace ${formatTime(3600.0 / state.speedKmh)} /km" else "Pace --:-- /km"
-                    DashCard("SPEED", "${"%.1f".format(state.speedKmh)} km/h", pace, Modifier.weight(1f))
-                    DashCard("INCLINE", "${"%.1f".format(state.walkTargetInclinePct)}%", "↑${state.ascentM.roundToInt()} m climb", Modifier.weight(1f))
-                    DashCard(
-                        "GARMIN HR",
-                        "${state.hrBpm ?: "--"} bpm",
-                        hZone?.code ?: "Venu 4 Broadcast",
-                        Modifier.weight(1f),
-                        valueColor = hZone?.color ?: Color.White,
-                    )
-                    DashCard(
-                        "DISTANCE",
-                        "${"%.2f".format(state.distanceM / 1000.0)} km",
-                        "Active ${formatTime(state.timerS)}" + if (state.nativeWalkDistActive) " · Console" else "",
-                        Modifier.weight(1f),
-                    )
-                }
-                ActivityMode.ELLIPTICAL -> {
-                    val pace = if (state.speedKmh > 0.4) "Pace ${formatTime(3600.0 / state.speedKmh)} /km" else "Pace --:-- /km"
-                    DashCard("SPEED", "${"%.1f".format(state.speedKmh)} km/h", pace, Modifier.weight(1f))
-                    DashCard(
-                        "CADENCE",
-                        "${state.ellipticalSpm} spm",
-                        "${state.ellipticalSteps} steps" + if (state.nativeEllipticalStepsActive) " · Console" else "",
-                        Modifier.weight(1f),
-                    )
-                    DashCard("POWER", "${state.powerWatts} W", "${"%.1f".format(state.workKj)} kJ", Modifier.weight(1f), valueColor = pZone?.color ?: Color.White)
-                    DashCard("GARMIN HR", "${state.hrBpm ?: "--"} bpm", hZone?.code ?: "Venu 4 Broadcast", Modifier.weight(1f), valueColor = hZone?.color ?: Color.White)
-                }
-                else -> {
-                    val fmtSp = { s: Double? -> if (s != null && s in 20.0..600.0) formatTime(s) else "--:--" }
-                    DashCard("SPLIT / 500M", fmtSp(state.rowSplit500mS), "Avg ${fmtSp(state.rowAvgSplit500mS)} · Best ${fmtSp(state.rowBestSplit500mS)}", Modifier.weight(1f))
-                    DashCard("POWER", "${state.powerWatts} W", "${"%.1f".format(state.workKj)} kJ", Modifier.weight(1f), valueColor = pZone?.color ?: Color.White)
-                    DashCard(
-                        "STROKE RATE",
-                        "${state.rowSpm} spm",
-                        "${state.rowStrokes} str · ${"%.1f".format(state.rowDistPerStrokeM)} m/str" + if (state.nativeRowStrokesActive) " · Console" else "",
-                        Modifier.weight(1f),
-                    )
-                    DashCard("GARMIN HR", "${state.hrBpm ?: "--"} bpm", hZone?.code ?: "Venu 4 Broadcast", Modifier.weight(1f), valueColor = hZone?.color ?: Color.White)
-                }
+            if (isWalk) {
+                val pace = if (state.speedKmh > 0.4) "Pace ${formatTime(3600.0 / state.speedKmh)} /km" else "Pace --:-- /km"
+                DashCard("SPEED", "${"%.1f".format(state.speedKmh)} km/h", pace, Modifier.weight(1f))
+                DashCard("INCLINE", "${"%.1f".format(state.walkTargetInclinePct)}%", "↑${state.ascentM.roundToInt()} m climb", Modifier.weight(1f))
+                DashCard(
+                    "GARMIN HR",
+                    "${state.hrBpm ?: "--"} bpm",
+                    hZone?.code ?: "Venu 4 Broadcast",
+                    Modifier.weight(1f),
+                    valueColor = hZone?.color ?: Color.White,
+                )
+                DashCard(
+                    "DISTANCE",
+                    "${"%.2f".format(state.distanceM / 1000.0)} km",
+                    "Active ${formatTime(state.timerS)}" + if (state.nativeWalkDistActive) " · Console" else "",
+                    Modifier.weight(1f),
+                )
+            } else {
+                val fmtSp = { s: Double? -> if (s != null && s in 20.0..600.0) formatTime(s) else "--:--" }
+                DashCard("SPLIT / 500M", fmtSp(state.rowSplit500mS), "Avg ${fmtSp(state.rowAvgSplit500mS)} · Best ${fmtSp(state.rowBestSplit500mS)}", Modifier.weight(1f))
+                DashCard("POWER", "${state.powerWatts} W", "${"%.1f".format(state.workKj)} kJ", Modifier.weight(1f), valueColor = pZone?.color ?: Color.White)
+                DashCard(
+                    "STROKE RATE",
+                    "${state.rowSpm} spm",
+                    "${state.rowStrokes} str · ${"%.1f".format(state.rowDistPerStrokeM)} m/str" + if (state.nativeRowStrokesActive) " · Console" else "",
+                    Modifier.weight(1f),
+                )
+                DashCard("GARMIN HR", "${state.hrBpm ?: "--"} bpm", hZone?.code ?: "Venu 4 Broadcast", Modifier.weight(1f), valueColor = hZone?.color ?: Color.White)
             }
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (mode) {
-                ActivityMode.WALK -> {
-                    DashCard("ELAPSED", formatTime(state.elapsedS), "Active ${formatTime(state.timerS)}", Modifier.weight(1f))
-                    DashCard("STEPS", "${state.walkSteps}", "${state.walkCadenceSpm} spm" + if (state.nativeWalkStepsActive) " · Console" else "", Modifier.weight(1f))
-                    DashCard("CALORIES", "${state.caloriesKcal} kcal", "${state.powerWatts} W", Modifier.weight(1f))
-                }
-                ActivityMode.ELLIPTICAL -> {
-                    DashCard(
-                        "DISTANCE",
-                        "${"%.2f".format(state.distanceM / 1000.0)} km",
-                        "Active ${formatTime(state.timerS)}" + if (state.nativeEllipticalDistActive) " · Console" else "",
-                        Modifier.weight(1f),
-                    )
-                    DashCard("ELAPSED", formatTime(state.elapsedS), "Active ${formatTime(state.timerS)}", Modifier.weight(1f))
-                    DashCard(
-                        "CALORIES",
-                        "${state.caloriesKcal} kcal",
-                        "Incline ${"%.1f".format(state.ellipticalInclinePct)}% · ↑${state.ascentM.roundToInt()}m",
-                        Modifier.weight(1f),
-                    )
-                }
-                else -> {
-                    DashCard(
-                        "DISTANCE",
-                        "${state.distanceM.roundToInt()} m",
-                        "Active ${formatTime(state.timerS)}" + if (state.nativeRowDistActive) " · Console" else "",
-                        Modifier.weight(1f),
-                    )
-                    DashCard("ELAPSED", formatTime(state.elapsedS), "Active ${formatTime(state.timerS)}", Modifier.weight(1f))
-                    val proj = state.rowAvgSplit500mS ?: state.rowSplit500mS
-                    val projTxt = if (proj != null) "2k ${formatTime(proj * 4)} · 5k ${formatTime(proj * 10)}" else "2k --:-- · 5k --:--"
-                    DashCard("CALORIES", "${state.caloriesKcal} kcal", projTxt, Modifier.weight(1f))
-                }
+            if (isWalk) {
+                DashCard("ELAPSED", formatTime(state.elapsedS), "Active ${formatTime(state.timerS)}", Modifier.weight(1f))
+                DashCard("STEPS", "${state.walkSteps}", "${state.walkCadenceSpm} spm" + if (state.nativeWalkStepsActive) " · Console" else "", Modifier.weight(1f))
+                DashCard("CALORIES", "${state.caloriesKcal} kcal", "${state.powerWatts} W", Modifier.weight(1f))
+            } else {
+                DashCard(
+                    "DISTANCE",
+                    "${state.distanceM.roundToInt()} m",
+                    "Active ${formatTime(state.timerS)}" + if (state.nativeRowDistActive) " · Console" else "",
+                    Modifier.weight(1f),
+                )
+                DashCard("ELAPSED", formatTime(state.elapsedS), "Active ${formatTime(state.timerS)}", Modifier.weight(1f))
+                val proj = state.rowAvgSplit500mS ?: state.rowSplit500mS
+                val projTxt = if (proj != null) "2k ${formatTime(proj * 4)} · 5k ${formatTime(proj * 10)}" else "2k --:-- · 5k --:--"
+                DashCard("CALORIES", "${state.caloriesKcal} kcal", projTxt, Modifier.weight(1f))
             }
         }
 
         // Live Scrolling Chart
         LiveSessionChartCard(
             points = state.chartHistory,
-            mode = mode,
+            isWalk = isWalk,
             maxHrBpm = state.settings.maxHrBpm,
             windowSec = chartWindowSec,
             onWindowChange = onChartWindowChange,
@@ -613,40 +580,28 @@ private fun IndoorDashboard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            when (mode) {
-                ActivityMode.WALK -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("SPEED", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        SmallBtn("−0.5") { controller.adjustWalkSpeed(-0.5) }
-                        SmallBtn("−0.1") { controller.adjustWalkSpeed(-0.1) }
-                        Text("${"%.1f".format(state.walkTargetSpeedKmh)} km/h", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                        SmallBtn("+0.1") { controller.adjustWalkSpeed(0.1) }
-                        SmallBtn("+0.5") { controller.adjustWalkSpeed(0.5) }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("INCLINE", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        SmallBtn("−0.5%") { controller.adjustWalkIncline(-0.5) }
-                        Text("${"%.1f".format(state.walkTargetInclinePct)}%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                        SmallBtn("+0.5%") { controller.adjustWalkIncline(0.5) }
-                    }
+            if (isWalk) {
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("SPEED", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    SmallBtn("−0.5") { controller.adjustWalkSpeed(-0.5) }
+                    SmallBtn("−0.1") { controller.adjustWalkSpeed(-0.1) }
+                    Text("${"%.1f".format(state.walkTargetSpeedKmh)} km/h", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    SmallBtn("+0.1") { controller.adjustWalkSpeed(0.1) }
+                    SmallBtn("+0.5") { controller.adjustWalkSpeed(0.5) }
                 }
-                ActivityMode.ELLIPTICAL -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("ELLIPTICAL RESISTANCE (READ-ONLY)", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            state.ellipticalLevel?.let { "Lvl $it / ${state.ellipticalMaxLevel}" } ?: "--",
-                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-                        )
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("INCLINE", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    SmallBtn("−0.5%") { controller.adjustWalkIncline(-0.5) }
+                    Text("${"%.1f".format(state.walkTargetInclinePct)}%", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    SmallBtn("+0.5%") { controller.adjustWalkIncline(0.5) }
                 }
-                else -> {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("ROWER RESISTANCE (READ-ONLY)", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            state.rowLevel?.let { "Lvl $it / ${state.rowMaxLevel}" } ?: "--",
-                            color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
-                        )
-                    }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("ROWER RESISTANCE (READ-ONLY)", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        state.rowLevel?.let { "Lvl $it / ${state.rowMaxLevel}" } ?: "--",
+                        color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
+                    )
                 }
             }
 

@@ -57,7 +57,6 @@ object FitConstants {
     const val SUB_SPORT_TREADMILL = 1
     const val SUB_SPORT_ROAD = 7
     const val SUB_SPORT_INDOOR_ROWING = 14
-    const val SUB_SPORT_ELLIPTICAL = 15
     const val SUB_SPORT_VIRTUAL_ACTIVITY = 58
 
     const val MANUFACTURER_GARMIN = 1
@@ -974,10 +973,9 @@ object FitEncoder {
         outputDir.mkdirs()
         val dtStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
             .format(Date((session.startUnixTs * 1000.0).toLong()))
-        val prefix = when {
-            session.sport == FitConstants.SPORT_ROWING -> "indoor_rowing"
-            session.sport == FitConstants.SPORT_FITNESS_EQUIPMENT && session.subSport == FitConstants.SUB_SPORT_ELLIPTICAL -> "elliptical"
-            session.sport == FitConstants.SPORT_WALKING -> "virtual_walk"
+        val prefix = when (session.sport) {
+            FitConstants.SPORT_ROWING -> "indoor_rowing"
+            FitConstants.SPORT_WALKING -> "virtual_walk"
             else -> "virtual_run"
         }
         val file = File(outputDir, "${prefix}_$dtStr.fit")
@@ -1122,13 +1120,12 @@ object FitEncoder {
             }
         }, setOf(FitConstants.MESG_FILE_ID, FitConstants.MESG_SPORT, FitConstants.MESG_SESSION))
 
-        val (mode, label) = when {
-            sport == FitConstants.SPORT_CYCLING -> "bike" to "Bike"
-            sport == FitConstants.SPORT_WALKING -> "walk" to "Walk"
-            sport == FitConstants.SPORT_RUNNING -> "walk" to "Run"
-            sport == FitConstants.SPORT_ROWING -> "row" to "Row"
-            sport == FitConstants.SPORT_FITNESS_EQUIPMENT && subSport == FitConstants.SUB_SPORT_ELLIPTICAL -> "elliptical" to "Elliptical"
-            sport == FitConstants.SPORT_FITNESS_EQUIPMENT -> "fitness" to "Fitness"
+        val (mode, label) = when (sport) {
+            FitConstants.SPORT_CYCLING -> "bike" to "Bike"
+            FitConstants.SPORT_WALKING -> "walk" to "Walk"
+            FitConstants.SPORT_RUNNING -> "walk" to "Run"
+            FitConstants.SPORT_ROWING -> "row" to "Row"
+            FitConstants.SPORT_FITNESS_EQUIPMENT -> "fitness" to "Fitness"
             else -> "other" to "Activity"
         }
         val finalName = activityName.ifBlank { sportName.ifBlank { label } }

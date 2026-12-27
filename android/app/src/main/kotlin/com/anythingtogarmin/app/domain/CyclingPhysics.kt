@@ -10,8 +10,7 @@ import kotlin.math.sqrt
 enum class ActivityMode(val key: String, val label: String) {
     BIKE("bike", "Bike"),
     WALK("walk", "Walk"),
-    ROW("row", "Row"),
-    ELLIPTICAL("elliptical", "Elliptical");
+    ROW("row", "Row");
 
     companion object {
         fun fromKey(key: String?): ActivityMode =
@@ -45,21 +44,18 @@ data class RiderSettings(
     val preferredBike: String = "",
     val preferredTreadmill: String = "",
     val preferredRower: String = "",
-    val preferredElliptical: String = "",
     val preferredHr: String = "VENU 4",
 ) {
     fun preferredEquipmentFor(mode: ActivityMode): String = when (mode) {
         ActivityMode.BIKE -> preferredBike
         ActivityMode.WALK -> preferredTreadmill
         ActivityMode.ROW -> preferredRower
-        ActivityMode.ELLIPTICAL -> preferredElliptical
     }
 
     fun withPreferredEquipment(mode: ActivityMode, ident: String): RiderSettings = when (mode) {
         ActivityMode.BIKE -> copy(preferredBike = ident.take(60))
         ActivityMode.WALK -> copy(preferredTreadmill = ident.take(60))
         ActivityMode.ROW -> copy(preferredRower = ident.take(60))
-        ActivityMode.ELLIPTICAL -> copy(preferredElliptical = ident.take(60))
     }
 
     fun sanitized(): RiderSettings = copy(

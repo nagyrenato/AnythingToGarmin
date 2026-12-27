@@ -32,7 +32,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.anythingtogarmin.app.domain.ActivityMode
 import com.anythingtogarmin.app.domain.CyclingPhysics
 import com.anythingtogarmin.app.domain.RideState
 import com.anythingtogarmin.app.domain.RiderSettings
@@ -237,7 +236,7 @@ fun UpcomingSlopeRadar(
 @Composable
 fun LiveSessionChartCard(
     points: List<ChartPoint>,
-    mode: ActivityMode,
+    isWalk: Boolean,
     maxHrBpm: Int,
     windowSec: Int,
     onWindowChange: (Int) -> Unit,
@@ -258,19 +257,12 @@ fun LiveSessionChartCard(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 LegendChip("HR (bpm)", Color(0xFFEF4444))
-                when (mode) {
-                    ActivityMode.WALK -> {
-                        LegendChip("Speed (km/h)", Color(0xFF38BDF8))
-                        LegendChip("Incline (%)", Color(0xFF22C55E))
-                    }
-                    ActivityMode.ELLIPTICAL -> {
-                        LegendChip("Power (W)", Color(0xFFF59E0B))
-                        LegendChip("Speed (km/h)", Color(0xFF38BDF8))
-                    }
-                    else -> {
-                        LegendChip("Power (W)", Color(0xFFF59E0B))
-                        LegendChip("Split /500m", Color(0xFF38BDF8))
-                    }
+                if (isWalk) {
+                    LegendChip("Speed (km/h)", Color(0xFF38BDF8))
+                    LegendChip("Incline (%)", Color(0xFF22C55E))
+                } else {
+                    LegendChip("Power (W)", Color(0xFFF59E0B))
+                    LegendChip("Split /500m", Color(0xFF38BDF8))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -335,30 +327,20 @@ fun LiveSessionChartCard(
                         }
                     }
 
-                    when (mode) {
-                        ActivityMode.WALK -> {
-                            val maxSpd = max(8.0, visible.maxOf { it.spd }) * 1.1
-                            val maxInc = max(10.0, visible.maxOf { it.inc })
-                            drawSeries({ it.inc }, 0.0, maxInc, Color(0xFF22C55E))
-                            drawSeries({ it.spd }, 0.0, maxSpd, Color(0xFF38BDF8))
-                            drawSeries({ it.hr?.toDouble() }, 55.0, maxHrBpm.toDouble(), Color(0xFFEF4444))
-                        }
-                        ActivityMode.ELLIPTICAL -> {
-                            val maxPwr = max(250.0, visible.maxOf { it.pwr.toDouble() }) * 1.1
-                            val maxSpd = max(10.0, visible.maxOf { it.spd }) * 1.1
-                            drawSeries({ it.pwr.toDouble() }, 0.0, maxPwr, Color(0xFFF59E0B))
-                            drawSeries({ it.spd }, 0.0, maxSpd, Color(0xFF38BDF8))
-                            drawSeries({ it.hr?.toDouble() }, 60.0, maxHrBpm.toDouble(), Color(0xFFEF4444))
-                        }
-                        else -> {
-                            val maxPwr = max(250.0, visible.maxOf { it.pwr.toDouble() }) * 1.1
-                            val splits = visible.mapNotNull { it.split }.filter { it in 60.0..360.0 }
-                            val minSpl = if (splits.isNotEmpty()) max(75.0, splits.min() - 10.0) else 95.0
-                            val maxSpl = if (splits.isNotEmpty()) min(260.0, splits.max() + 15.0) else 185.0
-                            drawSeries({ it.pwr.toDouble() }, 0.0, maxPwr, Color(0xFFF59E0B))
-                            drawSeries({ it.split?.takeIf { s -> s in 60.0..360.0 } }, minSpl, maxSpl, Color(0xFF38BDF8), invert = true)
-                            drawSeries({ it.hr?.toDouble() }, 60.0, maxHrBpm.toDouble(), Color(0xFFEF4444))
-                        }
+                    if (isWalk) {
+                        val maxSpd = max(8.0, visible.maxOf { it.spd }) * 1.1
+                        val maxInc = max(10.0, visible.maxOf { it.inc })
+                        drawSeries({ it.inc }, 0.0, maxInc, Color(0xFF22C55E))
+                        drawSeries({ it.spd }, 0.0, maxSpd, Color(0xFF38BDF8))
+                        drawSeries({ it.hr?.toDouble() }, 55.0, maxHrBpm.toDouble(), Color(0xFFEF4444))
+                    } else {
+                        val maxPwr = max(250.0, visible.maxOf { it.pwr.toDouble() }) * 1.1
+                        val splits = visible.mapNotNull { it.split }.filter { it in 60.0..360.0 }
+                        val minSpl = if (splits.isNotEmpty()) max(75.0, splits.min() - 10.0) else 95.0
+                        val maxSpl = if (splits.isNotEmpty()) min(260.0, splits.max() + 15.0) else 185.0
+                        drawSeries({ it.pwr.toDouble() }, 0.0, maxPwr, Color(0xFFF59E0B))
+                        drawSeries({ it.split?.takeIf { s -> s in 60.0..360.0 } }, minSpl, maxSpl, Color(0xFF38BDF8), invert = true)
+                        drawSeries({ it.hr?.toDouble() }, 60.0, maxHrBpm.toDouble(), Color(0xFFEF4444))
                     }
                 }
             }

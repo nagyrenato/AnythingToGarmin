@@ -170,15 +170,6 @@ data class WorkoutUiSnapshot(
     val rowDistPerStrokeM: Double = 0.0,
     val nativeRowDistActive: Boolean = false,
     val nativeRowStrokesActive: Boolean = false,
-    // Elliptical
-    val ellipticalLevel: Int? = null,
-    val ellipticalMaxLevel: Int = 16,
-    val ellipticalInclinePct: Double = 0.0,
-    val ellipticalSpm: Int = 0,
-    val ellipticalSteps: Int = 0,
-    val ellipticalProtocol: String = "-",
-    val nativeEllipticalDistActive: Boolean = false,
-    val nativeEllipticalStepsActive: Boolean = false,
     // Devices & Garmin
     val equipmentConnected: Boolean = false,
     val equipmentName: String = "Not Connected",
@@ -196,7 +187,7 @@ data class WorkoutUiSnapshot(
     val activities: List<LocalActivityItem> = emptyList(),
     val unsyncedCount: Int = 0,
     val chartHistory: List<ChartPoint> = emptyList(),
-    val lastEvent: String = "Build or load a route, or switch to Walk / Row / Elliptical.",
+    val lastEvent: String = "Build or load a route, or switch to Walk / Row.",
     val postRideSummary: PostRideSummary? = null,
     val pendingRecovery: PendingRecoveryInfo? = null,
 )
@@ -266,14 +257,6 @@ class WorkoutController(context: Context) {
     private val rowDistTracker = NativeCounterTracker(40.0, 6.0)
     private val rowStrokesTracker = NativeCounterTracker(15.0, 8.0)
 
-    private var ellipticalLevel = 8
-    private val ellipticalMaxLevel = 16
-    private var ellipticalInclinePct = 0.0
-    private var ellipticalSpm = 0
-    private var ellipticalStepsTotal = 0.0
-    private val ellipticalDistTracker = NativeCounterTracker(40.0, 6.0)
-    private val ellipticalStepsTracker = NativeCounterTracker(40.0, 6.0)
-
     // Session accumulators
     private var sessionStartTs = 0.0
     private var sessionElapsedS = 0.0
@@ -316,7 +299,7 @@ class WorkoutController(context: Context) {
     private var cachedActivities: List<LocalActivityItem> = emptyList()
     private var cachedSavedRoutes: List<SavedRouteItem> = emptyList()
     private var riderProfile: RiderPowerProfile = RiderPowerProfile()
-    private var lastEvent = "Build or load a route, or switch to Walk / Row / Elliptical."
+    private var lastEvent = "Build or load a route, or switch to Walk / Row."
     private var postRideSummary: PostRideSummary? = null
     private var pendingRecovery: PendingRecoveryInfo? = null
 
@@ -366,7 +349,6 @@ class WorkoutController(context: Context) {
                         when (activityMode) {
                             ActivityMode.WALK -> tickWalkMode(nowS, dt)
                             ActivityMode.ROW -> tickRowMode(nowS, dt)
-                            ActivityMode.ELLIPTICAL -> tickEllipticalMode(nowS, dt)
                             ActivityMode.BIKE -> tickBikeMode(nowS, dt)
                         }
                     }
@@ -444,7 +426,6 @@ class WorkoutController(context: Context) {
                 preferredBike = j.optString("preferred_bike", ""),
                 preferredTreadmill = j.optString("preferred_treadmill", ""),
                 preferredRower = j.optString("preferred_rower", ""),
-                preferredElliptical = j.optString("preferred_elliptical", ""),
                 preferredHr = j.optString("preferred_hr", "VENU 4"),
             ).sanitized()
         }.getOrDefault(RiderSettings())
@@ -475,7 +456,6 @@ class WorkoutController(context: Context) {
                 .put("preferred_bike", s.preferredBike)
                 .put("preferred_treadmill", s.preferredTreadmill)
                 .put("preferred_rower", s.preferredRower)
-                .put("preferred_elliptical", s.preferredElliptical)
                 .put("preferred_hr", s.preferredHr)
             configFile.writeText(j.toString(2))
         }
@@ -509,7 +489,6 @@ class WorkoutController(context: Context) {
             sessionCaloriesKcal = 0.0; sessionAscentM = 0.0; sessionDescentM = 0.0; sessionWorkJ = 0.0
             walkStepsTotal = 0.0; walkCadenceSpm = 0
             rowSpm = 0; rowStrokesTotal = 0.0; rowSplit500mS = null; rowBestSplit500mS = null
-            ellipticalSpm = 0; ellipticalStepsTotal = 0.0; ellipticalInclinePct = 0.0
             resetLiveAnalytics()
             lastEvent = "Switched mode to ${mode.label}"
         }
@@ -689,13 +668,10 @@ class WorkoutController(context: Context) {
                 cyclingSamples.clear(); walkSamples.clear(); laps.clear(); pauseEvents.clear()
                 lastRecordSec = -1; lastNativePowerW = 0; lastNativePowerTs = 0.0
                 walkStepsTotal = 0.0; rowStrokesTotal = 0.0; rowBestSplit500mS = null
-                ellipticalStepsTotal = 0.0
                 walkDistTracker.reset(ble.walkTel.nativeDistanceM)
                 walkStepsTracker.reset(ble.walkTel.nativeSteps)
                 rowDistTracker.reset(ble.rowTel.nativeDistanceM)
                 rowStrokesTracker.reset(ble.rowTel.nativeStrokes)
-                ellipticalDistTracker.reset(ble.ellipticalTel.nativeDistanceM)
-                ellipticalStepsTracker.reset(ble.ellipticalTel.nativeStrides?.times(2.0)?.roundToInt())
                 resetLiveAnalytics()
                 autoPaused = false; inactiveSinceTs = null; activeSinceTs = null
                 postRideSummary = null
@@ -717,8 +693,6 @@ class WorkoutController(context: Context) {
                         ble.sendTreadmillSpeed(walkTargetSpeedKmh)
                     }
                     lastEvent = "${if (auto) "Auto-started" else "Started"} Virtual Walk"
-                } else if (activityMode == ActivityMode.ELLIPTICAL) {
-                    lastEvent = if (auto) "Auto-started Elliptical" else "Elliptical started"
                 } else {
                     lastEvent = if (auto) "Auto-started Indoor Rowing" else "Indoor Rowing started"
                 }
@@ -788,13 +762,10 @@ class WorkoutController(context: Context) {
             walkStepsTotal = 0.0
             rowStrokesTotal = 0.0
             rowBestSplit500mS = null
-            ellipticalStepsTotal = 0.0
             walkDistTracker.reset(ble.walkTel.nativeDistanceM)
             walkStepsTracker.reset(ble.walkTel.nativeSteps)
             rowDistTracker.reset(ble.rowTel.nativeDistanceM)
             rowStrokesTracker.reset(ble.rowTel.nativeStrokes)
-            ellipticalDistTracker.reset(ble.ellipticalTel.nativeDistanceM)
-            ellipticalStepsTracker.reset(ble.ellipticalTel.nativeStrides?.times(2.0)?.roundToInt())
             resetLiveAnalytics()
             postRideSummary = null
             if (mode == ActivityMode.BIKE && route != null) {
@@ -1283,84 +1254,6 @@ class WorkoutController(context: Context) {
         }
     }
 
-    private fun tickEllipticalMode(nowS: Double, dt: Double) {
-        val fresh = (nowS - ble.ellipticalTel.lastPacketTs) < 4.0
-        if (fresh) {
-            ellipticalSpm = ble.ellipticalTel.cadenceSpm.roundToInt()
-            ble.ellipticalTel.nativeLevel?.let { ellipticalLevel = it.coerceIn(1, ellipticalMaxLevel) }
-            ble.ellipticalTel.inclinePct?.let { ellipticalInclinePct = it }
-            val rawSpd = ble.ellipticalTel.instSpeedKmh
-            speedKmh = when {
-                rawSpd > 0.1 -> rawSpd
-                ellipticalSpm >= 10 -> ((ellipticalSpm * 0.95 * 60.0) / 1000.0 * 10.0).roundToInt() / 10.0
-                else -> 0.0
-            }
-            powerWatts = ble.ellipticalTel.instPowerWatts
-                ?: Physiology.estimateEllipticalWatts(
-                    ellipticalSpm.toDouble(), speedKmh, ellipticalLevel, ellipticalMaxLevel,
-                    ellipticalInclinePct, settings.weightKg,
-                )
-        } else {
-            ellipticalSpm = 0; speedKmh = 0.0; powerWatts = 0
-        }
-        if ((nowS - hrLastTs) > 10.0) hrBpm = if (fresh) ble.ellipticalTel.ellipticalHrBpm else null
-
-        gradePct = ellipticalInclinePct
-        cadenceRpm = ellipticalSpm
-        targetLevel = ellipticalLevel
-        recordPowerTick(nowS, powerWatts)
-        handleAutoStartPause(
-            nowS,
-            isActive = (ellipticalSpm >= 20 || speedKmh >= 1.0 || powerWatts >= 15),
-            isIdle = (ellipticalSpm < 8 && speedKmh < 0.3 && powerWatts < 10),
-        )
-
-        if (rideState == RideState.RIDING) {
-            val dsInt = (speedKmh / 3.6) * dt
-            sessionElapsedS = nowS - sessionStartTs
-            sessionTimerS += dt
-            val newDist = ellipticalDistTracker.update(
-                sessionDistanceM, dsInt,
-                ble.ellipticalTel.nativeDistanceM,
-                nowS, ellipticalSpm >= 10 || speedKmh >= 0.4,
-            )
-            val ds = max(0.0, newDist - sessionDistanceM)
-            sessionDistanceM = newDist
-            sessionWorkJ += powerWatts * dt
-            if (ellipticalInclinePct > 0.0) sessionAscentM += ds * (ellipticalInclinePct / 100.0)
-            val nativeSteps = ble.ellipticalTel.nativeStrides?.times(2.0)?.roundToInt()
-            ellipticalStepsTotal = ellipticalStepsTracker.update(
-                ellipticalStepsTotal, (ellipticalSpm / 60.0) * dt,
-                nativeSteps, nowS, ellipticalSpm >= 10 || speedKmh >= 0.4,
-            )
-            sessionCaloriesKcal += Physiology.estimateEllipticalKcalPerSec(
-                powerWatts, ellipticalSpm.toDouble(), speedKmh, settings.weightKg,
-                hrBpm, settings.heightCm, settings.age, settings.sex,
-            ) * dt
-            val recSec = sessionTimerS.toInt()
-            if (recSec > lastRecordSec) {
-                lastRecordSec = recSec
-                record1HzAnalytics(powerWatts)
-                pushChartPoint()
-                walkSamples.add(
-                    WalkRecordSample(
-                        unixTimestamp = nowS, elapsedS = sessionTimerS, speedKmh = speedKmh,
-                        distanceM = sessionDistanceM, inclinePct = ellipticalInclinePct,
-                        altitudeM = 80.0 + sessionAscentM, heartRateBpm = hrBpm,
-                        cadenceSpm = ellipticalSpm.takeIf { it > 0 }, powerWatts = powerWatts,
-                        resistanceLevel = if (ble.ellipticalTel.nativeLevel != null) ellipticalLevel else null,
-                        caloriesKcal = sessionCaloriesKcal.roundToInt(),
-                        stepsTotal = ellipticalStepsTotal.roundToInt(),
-                    )
-                )
-                maybeCheckpoint(nowS)
-            }
-        } else if (rideState == RideState.PAUSED) {
-            speedKmh = 0.0
-            sessionElapsedS = nowS - sessionStartTs
-        }
-    }
-
     // -----------------------------------------------------------------------
     // Helpers: Analytics, Laps, Checkpoints, History & Rider Calibration
     // -----------------------------------------------------------------------
@@ -1403,17 +1296,9 @@ class WorkoutController(context: Context) {
                 hr = hrBpm,
                 pwr = powerWatts,
                 spd = speedKmh,
-                inc = when (activityMode) {
-                    ActivityMode.WALK -> walkTargetInclinePct
-                    ActivityMode.ELLIPTICAL -> ellipticalInclinePct
-                    else -> gradePct
-                },
+                inc = if (activityMode == ActivityMode.WALK) walkTargetInclinePct else gradePct,
                 split = rowSplit500mS,
-                spm = when (activityMode) {
-                    ActivityMode.ROW -> rowSpm
-                    ActivityMode.ELLIPTICAL -> ellipticalSpm
-                    else -> walkCadenceSpm
-                },
+                spm = if (activityMode == ActivityMode.ROW) rowSpm else walkCadenceSpm,
             )
         )
     }
@@ -1481,30 +1366,11 @@ class WorkoutController(context: Context) {
 
     private fun buildWalkOrRowSummary(nowS: Double): Pair<WalkSessionSummary, String> {
         val prof = garmin.deviceProfile
-        val sport: Int
-        val subSport: Int
-        val name: String
-        val steps: Int
-        when (activityMode) {
-            ActivityMode.ROW -> {
-                sport = FitConstants.SPORT_ROWING
-                subSport = FitConstants.SUB_SPORT_INDOOR_ROWING
-                name = "Indoor Rowing"
-                steps = rowStrokesTotal.roundToInt()
-            }
-            ActivityMode.ELLIPTICAL -> {
-                sport = FitConstants.SPORT_FITNESS_EQUIPMENT
-                subSport = FitConstants.SUB_SPORT_ELLIPTICAL
-                name = "Elliptical"
-                steps = ellipticalStepsTotal.roundToInt()
-            }
-            else -> {
-                sport = if (walkSport == "running") FitConstants.SPORT_RUNNING else FitConstants.SPORT_WALKING
-                subSport = FitConstants.SUB_SPORT_VIRTUAL_ACTIVITY
-                name = if (walkSport == "running") "Virtual Run" else "Virtual Walk"
-                steps = walkStepsTotal.roundToInt()
-            }
-        }
+        val isRow = activityMode == ActivityMode.ROW
+        val sport = if (isRow) FitConstants.SPORT_ROWING else if (walkSport == "running") FitConstants.SPORT_RUNNING else FitConstants.SPORT_WALKING
+        val subSport = if (isRow) FitConstants.SUB_SPORT_INDOOR_ROWING else FitConstants.SUB_SPORT_VIRTUAL_ACTIVITY
+        val name = if (isRow) "Indoor Rowing" else if (walkSport == "running") "Virtual Run" else "Virtual Walk"
+        val steps = if (isRow) rowStrokesTotal.roundToInt() else walkStepsTotal.roundToInt()
         val s = WalkSessionSummary(
             startUnixTs = if (sessionStartTs > 0) sessionStartTs else nowS - max(1.0, sessionTimerS),
             endUnixTs = nowS,
@@ -1561,8 +1427,6 @@ class WorkoutController(context: Context) {
             .put("walk_steps_total", walkStepsTotal)
             .put("row_strokes_total", rowStrokesTotal)
             .put("row_best_split_500m_s", rowBestSplit500mS ?: JSONObject.NULL)
-            .put("elliptical_steps_total", ellipticalStepsTotal)
-            .put("elliptical_incline_pct", ellipticalInclinePct)
             .put("manual_offset", manualOffset)
             .put("lap_start_idx", lapStartIdx)
             .put("lap_start_ts", lapStartTs)
@@ -1724,8 +1588,6 @@ class WorkoutController(context: Context) {
                 walkStepsTotal = j.optDouble("walk_steps_total", 0.0)
                 rowStrokesTotal = j.optDouble("row_strokes_total", 0.0)
                 rowBestSplit500mS = if (j.isNull("row_best_split_500m_s")) null else j.optDouble("row_best_split_500m_s")
-                ellipticalStepsTotal = j.optDouble("elliptical_steps_total", 0.0)
-                ellipticalInclinePct = j.optDouble("elliptical_incline_pct", 0.0)
                 manualOffset = j.optInt("manual_offset", 0)
                 lapStartIdx = j.optInt("lap_start_idx", 0)
                 lapStartTs = j.optDouble("lap_start_ts", sessionStartTs)
@@ -1849,8 +1711,6 @@ class WorkoutController(context: Context) {
                 walkStepsTracker.reset(ble.walkTel.nativeSteps)
                 rowDistTracker.reset(ble.rowTel.nativeDistanceM)
                 rowStrokesTracker.reset(ble.rowTel.nativeStrokes)
-                ellipticalDistTracker.reset(ble.ellipticalTel.nativeDistanceM)
-                ellipticalStepsTracker.reset(ble.ellipticalTel.nativeStrides?.times(2.0)?.roundToInt())
 
                 rideState = RideState.PAUSED
                 autoPaused = true
@@ -2072,14 +1932,6 @@ class WorkoutController(context: Context) {
                 rowSplit500mS = rowSplit500mS, rowAvgSplit500mS = avgRowSplit,
                 rowBestSplit500mS = rowBestSplit500mS, rowDistPerStrokeM = distPerStroke,
                 nativeRowDistActive = rowDistTracker.active, nativeRowStrokesActive = rowStrokesTracker.active,
-                ellipticalLevel = ble.ellipticalTel.nativeLevel,
-                ellipticalMaxLevel = ellipticalMaxLevel,
-                ellipticalInclinePct = ellipticalInclinePct,
-                ellipticalSpm = ellipticalSpm,
-                ellipticalSteps = ellipticalStepsTotal.roundToInt(),
-                ellipticalProtocol = ble.ellipticalTel.protocolUsed,
-                nativeEllipticalDistActive = ellipticalDistTracker.active,
-                nativeEllipticalStepsActive = ellipticalStepsTracker.active,
                 equipmentConnected = ble.equipmentConnected.value,
                 equipmentName = ble.equipmentName.value,
                 equipmentStatus = ble.equipmentStatus.value,

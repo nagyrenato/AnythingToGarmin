@@ -140,55 +140,6 @@ object Physiology {
         return max(0.0, bmrS + netMech)
     }
 
-    fun estimateEllipticalWatts(
-        cadenceSpm: Double,
-        speedKmh: Double,
-        level: Int = 8,
-        maxLevel: Int = 16,
-        inclinePct: Double = 0.0,
-        weightKg: Double = 85.0,
-    ): Int {
-        if (cadenceSpm < 10.0 && speedKmh < 0.4) return 0
-        val effSpm = if (cadenceSpm >= 10.0) cadenceSpm else max(40.0, speedKmh * 16.0)
-        val clamped = level.coerceIn(1, max(1, maxLevel))
-        val lvlRatio = (clamped - 1) / max(1.0, (maxLevel - 1).toDouble())
-        val baseW = 50.0 + lvlRatio * 180.0 + max(0.0, inclinePct) * 4.5
-        val spmRatio = effSpm / 120.0
-        val massScale = (weightKg.coerceIn(40.0, 160.0) / 80.0).pow(0.3)
-        return (baseW * (0.65 * spmRatio.pow(1.2) + 0.35 * spmRatio.pow(1.8)) * massScale)
-            .roundToInt()
-            .coerceIn(0, 1500)
-    }
-
-    fun estimateEllipticalKcalPerSec(
-        powerWatts: Int,
-        cadenceSpm: Double,
-        speedKmh: Double,
-        weightKg: Double = 85.0,
-        hrBpm: Int? = null,
-        heightCm: Double = 188.0,
-        age: Int = 32,
-        sex: String = "male",
-    ): Double {
-        if (powerWatts <= 0 && cadenceSpm < 10.0 && speedKmh < 0.3) return 0.0
-        val bmrS = mifflinBmrPerSec(weightKg, heightCm, age, sex)
-        val mechKcalS = (max(0.0, powerWatts.toDouble()) / 0.23) / 4184.0
-        if (hrBpm != null && hrBpm in 70..220) {
-            val keytelMin = if (sex.equals("female", ignoreCase = true)) {
-                (-20.4022 + 0.4472 * hrBpm - 0.1263 * weightKg + 0.0740 * age) / 4.184
-            } else {
-                (-55.0969 + 0.6309 * hrBpm + 0.1988 * weightKg + 0.2017 * age) / 4.184
-            }
-            val hrKcalS = max(bmrS, keytelMin / 60.0)
-            return if (powerWatts > 15) {
-                0.50 * (mechKcalS + bmrS) + 0.50 * hrKcalS
-            } else {
-                hrKcalS
-            }
-        }
-        return max(bmrS, mechKcalS + bmrS)
-    }
-
     /** Standard Coggan 30-second rolling Normalized Power (NP) in Watts. */
     fun computeNormalizedPower(power1Hz: List<Int>): Int? {
         if (power1Hz.isEmpty()) return null

@@ -56,7 +56,7 @@ data class DiscoveredBleDevice(
                 }
             ) return true
             val up = name.uppercase()
-            return (BleUuids.BIKE_NAME_HINTS + BleUuids.TREADMILL_NAME_HINTS + BleUuids.ROWER_NAME_HINTS + BleUuids.ELLIPTICAL_NAME_HINTS).any { it in up }
+            return (BleUuids.BIKE_NAME_HINTS + BleUuids.TREADMILL_NAME_HINTS + BleUuids.ROWER_NAME_HINTS).any { it in up }
         }
 
     val isHrCandidate: Boolean
@@ -136,7 +136,6 @@ class DualBleManager(
     val bikeTel = BikeTelemetry()
     val walkTel = TreadmillTelemetry()
     val rowTel = RowerTelemetry()
-    val ellipticalTel = EllipticalTelemetry()
     private val domyosRx = DomyosRxParser()
 
     private val rawDevices = ConcurrentHashMap<String, BluetoothDevice>()
@@ -333,13 +332,6 @@ class DualBleManager(
                                 if ("ROW" in up || "DOMYOS" in up) break
                             }
                         }
-                        ActivityMode.ELLIPTICAL -> {
-                            if ("BIKE" in up || "TREADMILL" in up || "WALK" in up || "ROW" in up) continue
-                            if (BleUuids.ELLIPTICAL_NAME_HINTS.any { it in up } || BleUuids.FTMS_SERVICE in d.serviceUuids) {
-                                best = d
-                                if ("ELLIPT" in up || "CROSS" in up || "EL5" in up || "EL9" in up) break
-                            }
-                        }
                     }
                 }
             }
@@ -499,7 +491,6 @@ class DualBleManager(
                     when (chrc.uuid) {
                         BleUuids.INDOOR_BIKE_DATA,
                         BleUuids.TREADMILL_DATA,
-                        BleUuids.CROSS_TRAINER_DATA,
                         BleUuids.ROWER_DATA,
                         BleUuids.FTMS_STATUS,
                         BleUuids.CPS_MEASUREMENT,
@@ -632,21 +623,8 @@ class DualBleManager(
                     writeFtms(byteArrayOf(0x07))
                 }
             }
-            BleUuids.INDOOR_BIKE_DATA -> {
-                FtmsParsers.parseFtmsIndoorBikeData(raw, bikeTel, nowS)
-                if (getMode() == ActivityMode.ELLIPTICAL) {
-                    ellipticalTel.protocolUsed = "FTMS 0x2AD2 (Bike Fallback)"
-                    ellipticalTel.lastPacketTs = nowS
-                    ellipticalTel.instSpeedKmh = bikeTel.instSpeedKmh
-                    ellipticalTel.cadenceSpm = bikeTel.cadenceRpm * 2.0
-                    if (bikeTel.nativeDistanceM != null) ellipticalTel.nativeDistanceM = bikeTel.nativeDistanceM
-                    if (bikeTel.powerWatts != null) ellipticalTel.instPowerWatts = bikeTel.powerWatts
-                    if (bikeTel.resistanceLevel != null) ellipticalTel.nativeLevel = bikeTel.resistanceLevel
-                    if (bikeTel.bikeHrBpm != null) ellipticalTel.ellipticalHrBpm = bikeTel.bikeHrBpm
-                }
-            }
+            BleUuids.INDOOR_BIKE_DATA -> FtmsParsers.parseFtmsIndoorBikeData(raw, bikeTel, nowS)
             BleUuids.TREADMILL_DATA -> FtmsParsers.parseFtmsTreadmillData(raw, walkTel, nowS)
-            BleUuids.CROSS_TRAINER_DATA -> FtmsParsers.parseFtmsCrossTrainerData(raw, ellipticalTel, nowS)
             BleUuids.ROWER_DATA -> FtmsParsers.parseFtmsRowerData(raw, rowTel, nowS)
             BleUuids.CPS_MEASUREMENT -> {
                 if (raw.size >= 4) {
@@ -669,12 +647,6 @@ class DualBleManager(
                             rowTel.instPace500mS = if (spdMps > 0.2) 500.0 / spdMps else null
                         }
                         if (frame.level > 0) rowTel.nativeLevel = frame.level
-                    } else if (getMode() == ActivityMode.ELLIPTICAL) {
-                        ellipticalTel.protocolUsed = "Domyos UART (0xF0 0xBC)"
-                        ellipticalTel.lastPacketTs = nowS
-                        ellipticalTel.instSpeedKmh = frame.speedKmh
-                        ellipticalTel.cadenceSpm = frame.cadenceOrSpm * 2.0
-                        if (frame.level > 0) ellipticalTel.nativeLevel = frame.level
                     } else {
                         bikeTel.instSpeedKmh = frame.speedKmh
                         bikeTel.cadenceRpm = frame.cadenceOrSpm.toDouble()

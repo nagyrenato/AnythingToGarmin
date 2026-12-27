@@ -13,7 +13,6 @@ object BleUuids {
     val FTMS_SERVICE: UUID = UUID.fromString("00001826-0000-1000-8000-00805f9b34fb")
     val FTMS_FEATURE: UUID = UUID.fromString("00002acc-0000-1000-8000-00805f9b34fb")
     val TREADMILL_DATA: UUID = UUID.fromString("00002acd-0000-1000-8000-00805f9b34fb")
-    val CROSS_TRAINER_DATA: UUID = UUID.fromString("00002ace-0000-1000-8000-00805f9b34fb")
     val ROWER_DATA: UUID = UUID.fromString("00002ad1-0000-1000-8000-00805f9b34fb")
     val INDOOR_BIKE_DATA: UUID = UUID.fromString("00002ad2-0000-1000-8000-00805f9b34fb")
     val SUPPORTED_SPEED_RANGE: UUID = UUID.fromString("00002ad4-0000-1000-8000-00805f9b34fb")
@@ -52,11 +51,6 @@ object BleUuids {
     val ROWER_NAME_HINTS = listOf(
         "ROWER", "ROW", "DOMYOS", "WOODY", "DECATHLON", "900", "500",
         "CONCEPT2", "PM5", "MERACH", "FTMS"
-    )
-    val ELLIPTICAL_NAME_HINTS = listOf(
-        "ELLIPT", "CROSS", "CROSSTRAIN", "EL500", "EL520", "EL540", "EL900", "EL120",
-        "DOMYOS", "DECATHLON", "MERACH", "SCHWINN", "HORIZON", "PROFORM",
-        "NORDIC", "ICONSOLE", "FITSHOW", "SOLE", "BOWFLEX", "FTMS"
     )
     val HR_NAME_HINTS = listOf(
         "VENU", "GARMIN", "HRM", "HEART", "POLAR", "WAHOO", "TICKR", "COOSPO",
@@ -135,19 +129,6 @@ class RowerTelemetry {
     @Volatile var instPowerWatts: Int? = null
     @Volatile var nativeLevel: Int? = null
     @Volatile var rowerHrBpm: Int? = null
-    @Volatile var lastPacketTs: Double = 0.0
-}
-
-class EllipticalTelemetry {
-    @Volatile var protocolUsed: String = "-"
-    @Volatile var instSpeedKmh: Double = 0.0
-    @Volatile var cadenceSpm: Double = 0.0 // steps/min (both feet, ~2x strides/min)
-    @Volatile var nativeStrides: Double? = null
-    @Volatile var nativeDistanceM: Int? = null
-    @Volatile var inclinePct: Double? = null
-    @Volatile var instPowerWatts: Int? = null
-    @Volatile var nativeLevel: Int? = null
-    @Volatile var ellipticalHrBpm: Int? = null
     @Volatile var lastPacketTs: Double = 0.0
 }
 
@@ -284,70 +265,6 @@ object FtmsParsers {
         if ((flags and (1 shl 9)) != 0 && raw.size >= offset + 1) {
             val hr = raw[offset].toInt() and 0xFF
             if (hr in 25..240) tel.rowerHrBpm = hr
-        }
-    }
-
-    /**
-     * Parses Bluetooth SIG FTMS 1.0 Cross Trainer Data (0x2ACE).
-     * Note: Cross Trainer Data uses a 24-bit (3-byte) Flags field.
-     */
-    fun parseFtmsCrossTrainerData(raw: ByteArray, tel: EllipticalTelemetry, nowS: Double = System.currentTimeMillis() / 1000.0) {
-        if (raw.size < 3) return
-        tel.protocolUsed = "FTMS 0x2ACE (Cross Trainer)"
-        tel.lastPacketTs = nowS
-        val flags = u24(raw, 0)
-        var offset = 3
-
-        // Bit 0: More Data (0 => Instantaneous Speed uint16 0.01 km/h is present)
-        if ((flags and (1 shl 0)) == 0 && raw.size >= offset + 2) {
-            val rawSpd = u16(raw, offset); offset += 2
-            if (rawSpd != 0xFFFF) tel.instSpeedKmh = rawSpd / 100.0
-        }
-        // Bit 1: Average Speed (uint16)
-        if ((flags and (1 shl 1)) != 0 && raw.size >= offset + 2) offset += 2
-        // Bit 2: Total Distance (uint24, meters)
-        if ((flags and (1 shl 2)) != 0 && raw.size >= offset + 3) {
-            val rawD = u24(raw, offset); offset += 3
-            if (rawD != 0xFFFFFF) tel.nativeDistanceM = rawD
-        }
-        // Bit 3: Step Count (Step Per Minute uint16 + Average Step Rate uint16 = 4 bytes)
-        if ((flags and (1 shl 3)) != 0 && raw.size >= offset + 4) {
-            val rawSpm = u16(raw, offset); offset += 4
-            if (rawSpm != 0xFFFF) tel.cadenceSpm = rawSpm.toDouble()
-        }
-        // Bit 4: Stride Count (uint16, 0.1 strides)
-        if ((flags and (1 shl 4)) != 0 && raw.size >= offset + 2) {
-            val rawStr = u16(raw, offset); offset += 2
-            if (rawStr != 0xFFFF) tel.nativeStrides = rawStr / 10.0
-        }
-        // Bit 5: Elevation Gain (Positive uint16 + Negative uint16 = 4 bytes)
-        if ((flags and (1 shl 5)) != 0 && raw.size >= offset + 4) offset += 4
-        // Bit 6: Inclination (sint16, 0.1%) + Ramp Angle Setting (sint16, 0.1 deg) = 4 bytes
-        if ((flags and (1 shl 6)) != 0 && raw.size >= offset + 4) {
-            val rawInc = s16(raw, offset); offset += 4
-            if (rawInc != 0x7FFF) tel.inclinePct = rawInc / 10.0
-        }
-        // Bit 7: Resistance Level (sint16, 0.1 unitless)
-        if ((flags and (1 shl 7)) != 0 && raw.size >= offset + 2) {
-            val rawRes = s16(raw, offset); offset += 2
-            if (rawRes != 0x7FFF && rawRes > 0) {
-                val lvl = if (rawRes > 32) (rawRes / 10.0).roundToInt() else rawRes
-                tel.nativeLevel = max(1, lvl)
-            }
-        }
-        // Bit 8: Instantaneous Power (sint16, W)
-        if ((flags and (1 shl 8)) != 0 && raw.size >= offset + 2) {
-            val rawPwr = s16(raw, offset); offset += 2
-            if (rawPwr != 0x7FFF && rawPwr >= 0) tel.instPowerWatts = rawPwr
-        }
-        // Bit 9: Average Power (sint16)
-        if ((flags and (1 shl 9)) != 0 && raw.size >= offset + 2) offset += 2
-        // Bit 10: Expended Energy (Total uint16 + PerHour uint16 + PerMin uint8 = 5 bytes)
-        if ((flags and (1 shl 10)) != 0 && raw.size >= offset + 5) offset += 5
-        // Bit 11: Heart Rate (uint8)
-        if ((flags and (1 shl 11)) != 0 && raw.size >= offset + 1) {
-            val hr = raw[offset].toInt() and 0xFF; offset += 1
-            if (hr in 25..240) tel.ellipticalHrBpm = hr
         }
     }
 

@@ -380,7 +380,6 @@
     <button class="mode-btn active" id="modeBtnBike" onclick="switchActivityMode('bike')">Bike</button>
     <button class="mode-btn" id="modeBtnWalk" onclick="switchActivityMode('walk')">Walk</button>
     <button class="mode-btn" id="modeBtnRow" onclick="switchActivityMode('row')">Row</button>
-    <button class="mode-btn" id="modeBtnElliptical" onclick="switchActivityMode('elliptical')">Elliptical</button>
   </div>
 
   <div class="hud-metrics" id="bikeHudMetrics">
@@ -634,7 +633,6 @@
         <button class="chart-range-btn" data-filter="bike" onclick="setHistoryFilter('bike')">Bike</button>
         <button class="chart-range-btn" data-filter="walk" onclick="setHistoryFilter('walk')">Walk</button>
         <button class="chart-range-btn" data-filter="row" onclick="setHistoryFilter('row')">Row</button>
-        <button class="chart-range-btn" data-filter="elliptical" onclick="setHistoryFilter('elliptical')">Elliptical</button>
       </div>
     </div>
     <div class="hist-list" id="activityHistoryList">
@@ -805,72 +803,6 @@
     </div>
     <div class="ctrl-group">
       <button class="btn primary" id="rBtnStart" onclick="toggleStartPause()">▶ Start</button>
-      <button class="btn danger" onclick="openStopModal()">■ Stop</button>
-    </div>
-  </div>
-</section>
-
-<!-- Elliptical / Cross Trainer Dashboard (No Map) -->
-<section class="indoor-dash" id="ellipticalDashboard">
-  <div class="dash-grid">
-    <div class="dash-card">
-      <span class="lbl">Speed</span>
-      <span class="big"><span id="eSpeed">0.0</span><span class="unit">km/h</span></span>
-      <span class="sub" id="ePace">Pace --:-- /km</span>
-    </div>
-    <div class="dash-card">
-      <span class="lbl">Cadence</span>
-      <span class="big"><span id="eSpm">0</span><span class="unit">spm</span></span>
-      <span class="sub" id="eSteps">0 steps</span>
-    </div>
-    <div class="dash-card">
-      <span class="lbl">Power <span class="zone-badge" id="eZPwr">--</span></span>
-      <span class="big" id="ePwrWrap"><span id="ePower">0</span><span class="unit">W</span></span>
-      <span class="sub" id="eWork">0.0 kJ</span>
-    </div>
-    <div class="dash-card">
-      <span class="lbl">Garmin HR <span class="zone-badge" id="eZHr">--</span></span>
-      <span class="big" id="eHrWrap"><span id="eHr">--</span><span class="unit">bpm</span></span>
-      <span class="sub">Venu 4 Broadcast</span>
-    </div>
-    <div class="dash-card">
-      <span class="lbl">Distance</span>
-      <span class="big"><span id="eDist">0.00</span><span class="unit">km</span></span>
-      <span class="sub" id="eTime">Active 00:00</span>
-    </div>
-    <div class="dash-card">
-      <span class="lbl">Elapsed Time</span>
-      <span class="big" id="eElapsed">00:00</span>
-      <span class="sub" id="eElapsedSub">Active 00:00</span>
-    </div>
-    <div class="dash-card">
-      <span class="lbl">Calories &amp; Climb</span>
-      <span class="big"><span id="eKcal">0</span><span class="unit">kcal</span></span>
-      <span class="sub" id="eClimb">Incline 0.0% · ↑0m</span>
-    </div>
-  </div>
-  <div class="chart-card">
-    <div class="chart-head">
-      <div class="chart-legend">
-        <span><i class="legend-sw" style="background:#ef4444;"></i>HR (bpm)</span>
-        <span><i class="legend-sw" style="background:#f59e0b;"></i>Power (W)</span>
-        <span><i class="legend-sw" style="background:#38bdf8;"></i>Speed (km/h)</span>
-      </div>
-      <div class="chart-ranges" id="ellipticalChartRanges">
-        <button class="chart-range-btn active" data-win="300" onclick="setChartWindow(300)">5m</button>
-        <button class="chart-range-btn" data-win="600" onclick="setChartWindow(600)">10m</button>
-        <button class="chart-range-btn" data-win="0" onclick="setChartWindow(0)">All</button>
-      </div>
-    </div>
-    <canvas class="chart-canvas" id="ellipticalChart"></canvas>
-  </div>
-  <div class="dash-bar">
-    <div class="ctrl-group">
-      <span class="tag">Elliptical Resistance (Read-Only)</span>
-      <span class="ctrl-val" id="eLvl">--</span>
-    </div>
-    <div class="ctrl-group">
-      <button class="btn primary" id="eBtnStart" onclick="toggleStartPause()">▶ Start</button>
       <button class="btn danger" onclick="openStopModal()">■ Stop</button>
     </div>
   </div>
@@ -1553,7 +1485,6 @@ function setChartWindow(sec) {
   });
   if (activityMode === 'walk') drawSessionChart('walkChart', 'walk');
   if (activityMode === 'row') drawSessionChart('rowChart', 'row');
-  if (activityMode === 'elliptical') drawSessionChart('ellipticalChart', 'elliptical');
 }
 
 function recordChartSample(t) {
@@ -1577,9 +1508,9 @@ function recordChartSample(t) {
     hr: t.hr_bpm != null ? t.hr_bpm : null,
     pwr: t.power_watts || 0,
     spd: t.speed_kmh || 0,
-    inc: t.activity_mode === 'elliptical' ? (t.elliptical_incline_pct ?? 0) : (t.walk_target_incline_pct ?? 0),
+    inc: t.walk_target_incline_pct ?? 0,
     split: t.row_split_500m_s || null,
-    spm: t.activity_mode === 'row' ? (t.row_spm || 0) : (t.activity_mode === 'elliptical' ? (t.elliptical_spm || 0) : (t.walk_cadence_spm || 0)),
+    spm: t.activity_mode === 'row' ? (t.row_spm || 0) : (t.walk_cadence_spm || 0),
   });
   if (chartPoints.length > 900) chartPoints.shift();
 }
@@ -1678,12 +1609,6 @@ function drawSessionChart(canvasId, mode) {
     drawSeries(p => p.inc, 0, maxInc, '#22c55e', false, 'rgba(34,197,94,0.10)');
     drawSeries(p => p.spd, 0, maxSpd, '#38bdf8', false, 'rgba(56,189,248,0.10)');
     drawSeries(p => p.hr, 55, maxHr, '#ef4444', false);
-  } else if (mode === 'elliptical') {
-    const maxPwr = Math.max(250, ...pts.map(p => p.pwr || 0)) * 1.1;
-    const maxSpd = Math.max(10, ...pts.map(p => p.spd || 0)) * 1.1;
-    drawSeries(p => p.pwr, 0, maxPwr, '#f59e0b', false, 'rgba(245,158,11,0.10)');
-    drawSeries(p => p.spd, 0, maxSpd, '#38bdf8', false, 'rgba(56,189,248,0.10)');
-    drawSeries(p => p.hr, 60, maxHr, '#ef4444', false);
   } else {
     const maxPwr = Math.max(250, ...pts.map(p => p.pwr || 0)) * 1.1;
     const validSplits = pts.map(p => p.split).filter(s => s && s > 60 && s < 360);
@@ -1774,7 +1699,7 @@ function applyTelemetry(t) {
   document.getElementById('mKcal').textContent = t.calories_kcal || 0;
 
   // Status pills
-  const eqModeLabel = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : (activityMode === 'elliptical' ? 'Elliptical' : 'Bike'));
+  const eqModeLabel = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : 'Bike');
   document.getElementById('dotBike').className = 'dot ' + (t.bike_connected ? 'ok' : 'warn');
   document.getElementById('lblBike').textContent = t.simulation_mode ? `Sim ${eqModeLabel}` : (t.bike_connected ? t.bike_name.slice(0, 14) : `No ${eqModeLabel}`);
   document.getElementById('dotHr').className = 'dot ' + (t.hr_connected && t.hr_bpm ? 'hr' : (t.hr_connected ? 'ok' : 'warn'));
@@ -1815,7 +1740,6 @@ function applyTelemetry(t) {
   btnSP.textContent = spLabel;
   document.getElementById('wBtnStart').textContent = spLabel;
   document.getElementById('rBtnStart').textContent = spLabel;
-  document.getElementById('eBtnStart').textContent = spLabel;
 
   // Only update DOM for the currently active mode
   if (activityMode === 'walk') {
@@ -1864,29 +1788,6 @@ function applyTelemetry(t) {
     renderZoneBadge(document.getElementById('rZPwr'), document.getElementById('rPwrWrap'), pZone, `${t.power_watts}W / ${ftp}W FTP`);
     renderZoneBadge(document.getElementById('rZHr'), document.getElementById('rHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
     drawSessionChart('rowChart', 'row');
-  } else if (activityMode === 'elliptical') {
-    document.getElementById('eSpeed').textContent = t.speed_kmh.toFixed(1);
-    document.getElementById('ePace').textContent =
-      t.speed_kmh > 0.4 ? `Pace ${fmtTime(3600 / t.speed_kmh)} /km` : 'Pace --:-- /km';
-    document.getElementById('eSpm').textContent = t.elliptical_spm || 0;
-    document.getElementById('eSteps').textContent =
-      `${t.elliptical_steps || 0} steps` + (t.native_elliptical_steps_active ? ' · Console' : '');
-    document.getElementById('ePower').textContent = t.power_watts || 0;
-    document.getElementById('eWork').textContent = `${(t.work_kj ?? 0).toFixed(1)} kJ`;
-    document.getElementById('eHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
-    document.getElementById('eDist').textContent = (t.distance_m / 1000).toFixed(2);
-    document.getElementById('eTime').textContent =
-      `Active ${fmtTime(t.timer_s)}` + (t.native_elliptical_dist_active ? ' · Console' : '');
-    document.getElementById('eElapsed').textContent = fmtTime(t.elapsed_s);
-    document.getElementById('eElapsedSub').textContent = `Active ${fmtTime(t.timer_s)}`;
-    document.getElementById('eKcal').textContent = t.calories_kcal || 0;
-    document.getElementById('eClimb').textContent =
-      `Incline ${(t.elliptical_incline_pct ?? 0).toFixed(1)}% · ↑${Math.round(t.ascent_m || 0)}m`;
-    document.getElementById('eLvl').textContent =
-      t.elliptical_level != null ? `Lvl ${t.elliptical_level} / ${t.elliptical_max_level || 16}` : '--';
-    renderZoneBadge(document.getElementById('eZPwr'), document.getElementById('ePwrWrap'), pZone, `${t.power_watts}W / ${ftp}W FTP`);
-    renderZoneBadge(document.getElementById('eZHr'), document.getElementById('eHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
-    drawSessionChart('ellipticalChart', 'elliptical');
   } else {
     drawElevationProfile(t.route_dist_m);
   }
@@ -1955,7 +1856,6 @@ function applyActivityModeUI(mode) {
   document.getElementById('modeBtnBike').classList.toggle('active', mode === 'bike');
   document.getElementById('modeBtnWalk').classList.toggle('active', mode === 'walk');
   document.getElementById('modeBtnRow').classList.toggle('active', mode === 'row');
-  document.getElementById('modeBtnElliptical').classList.toggle('active', mode === 'elliptical');
 
   const isBike = mode === 'bike';
   document.getElementById('map').style.visibility = isBike ? 'visible' : 'hidden';
@@ -1963,7 +1863,6 @@ function applyActivityModeUI(mode) {
   document.getElementById('bikeHudBottom').style.display = isBike ? '' : 'none';
   document.getElementById('walkDashboard').classList.toggle('active', mode === 'walk');
   document.getElementById('rowDashboard').classList.toggle('active', mode === 'row');
-  document.getElementById('ellipticalDashboard').classList.toggle('active', mode === 'elliptical');
   document.getElementById('tabRoute').style.display = isBike ? '' : 'none';
   if (!isBike) {
     document.getElementById('drawer').classList.add('hidden');
@@ -2004,7 +1903,7 @@ function showRideSummary(res) {
     ['Avg / NP Power', `${s.avg_power_w || 0} / ${s.np_watts || 0} W`],
     ['Avg / Max HR', s.avg_hr_bpm ? `${s.avg_hr_bpm} / ${s.max_hr_bpm} bpm` : '--'],
     [
-      (s.activity_mode === 'walk' || s.activity_mode === 'elliptical') ? 'Steps' : (s.activity_mode === 'row' ? 'Strokes' : 'Avg Cadence'),
+      s.activity_mode === 'walk' ? 'Steps' : (s.activity_mode === 'row' ? 'Strokes' : 'Avg Cadence'),
       s.activity_mode === 'bike' ? `${s.avg_cadence_rpm || 0} rpm` : `${s.total_steps || 0}`,
     ],
     ['Elevation', `↑${Math.round(s.ascent_m || 0)}m · ↓${Math.round(s.descent_m || 0)}m`],
@@ -2069,7 +1968,7 @@ async function confirmStop(action) {
 }
 
 async function stopAndSave(upload = true) {
-  const label = activityMode === 'bike' ? 'GPS + cycling .FIT' : (activityMode === 'walk' ? 'Virtual Walk .FIT' : (activityMode === 'elliptical' ? 'Elliptical .FIT' : 'Indoor Rowing .FIT'));
+  const label = activityMode === 'bike' ? 'GPS + cycling .FIT' : (activityMode === 'walk' ? 'Virtual Walk .FIT' : 'Indoor Rowing .FIT');
   showToast(upload ? `Saving ${label} & uploading to Garmin Connect...` : `Saving ${label} locally (no upload)...`, 6000);
   const res = await apiPost('/api/ride/stop', { upload });
   if (res.ok) {
@@ -2371,7 +2270,6 @@ async function scanBle() {
 function getPreferredEqKey(mode) {
   if (mode === 'walk') return 'preferred_treadmill';
   if (mode === 'row') return 'preferred_rower';
-  if (mode === 'elliptical') return 'preferred_elliptical';
   return 'preferred_bike';
 }
 
@@ -2380,7 +2278,7 @@ function renderPreferredBleRows() {
   const eqVal = (savedSettings[eqKey] || '').trim();
   const eqRow = document.getElementById('prefEqRow');
   const eqLbl = document.getElementById('prefEqLbl');
-  const modeLbl = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : (activityMode === 'elliptical' ? 'Elliptical' : 'Bike'));
+  const modeLbl = activityMode === 'walk' ? 'Treadmill' : (activityMode === 'row' ? 'Rower' : 'Bike');
   if (eqRow && eqLbl) {
     eqRow.style.display = eqVal ? '' : 'none';
     eqLbl.textContent = `★ Saved ${modeLbl}: ${eqVal}`;

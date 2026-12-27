@@ -347,7 +347,6 @@ private fun DevicesAndSettingsPanel(
         ActivityMode.BIKE -> "Bike"
         ActivityMode.WALK -> "Treadmill"
         ActivityMode.ROW -> "Rower"
-        ActivityMode.ELLIPTICAL -> "Elliptical"
     }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -499,8 +498,8 @@ private fun HistoryPanel(
         }
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        for ((k, lbl) in listOf("all" to "All", "unsynced" to "Unsync", "bike" to "Bike", "walk" to "Walk", "row" to "Row", "elliptical" to "Ellip")) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for ((k, lbl) in listOf("all" to "All", "unsynced" to "Unsynced", "bike" to "Bike", "walk" to "Walk", "row" to "Row")) {
             SmallBtn(lbl, primary = filter == k) { filter = k }
         }
     }
