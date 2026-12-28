@@ -1,6 +1,6 @@
 # AnythingToGarmin
 
-A **Linux desktop** and **native Android** app that connects Bluetooth indoor fitness equipment (**Bike**, **Treadmill**, **Rower**) and a **Garmin watch HR broadcast** directly to **Garmin Connect**, recording native binary **FIT v2.0** files with zero subscriptions or cloud middlemen.
+A **Linux desktop** and **native Android** app designed for the **Decathlon Domyos Bike 900** and **Decathlon Domyos Rower 900** (along with FTMS treadmills and walking pads). It bridges your Bluetooth equipment and a **Garmin watch HR broadcast** directly to **Garmin Connect**, recording native binary **FIT v2.0** files with zero subscriptions or cloud middlemen.
 
 ![Bike Mode](docs/screenshots/bike_mode.png)
 
