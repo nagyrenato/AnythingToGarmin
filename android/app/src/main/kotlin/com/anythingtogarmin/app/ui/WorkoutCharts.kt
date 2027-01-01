@@ -24,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.anythingtogarmin.app.domain.CyclingPhysics
+import com.anythingtogarmin.app.domain.StructuredWorkout
 import com.anythingtogarmin.app.domain.RideState
 import com.anythingtogarmin.app.domain.RiderSettings
 import com.anythingtogarmin.app.routing.RiderPowerProfile
@@ -342,6 +344,117 @@ fun LiveSessionChartCard(
                         drawSeries({ it.split?.takeIf { s -> s in 60.0..360.0 } }, minSpl, maxSpl, Color(0xFF38BDF8), invert = true)
                         drawSeries({ it.hr?.toDouble() }, 60.0, maxHrBpm.toDouble(), Color(0xFFEF4444))
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WorkoutProfileChartCard(
+    workout: StructuredWorkout?,
+    elapsedS: Double,
+    ftpWatts: Int,
+    modifier: Modifier = Modifier,
+) {
+    fun zoneColor(watts: Int): Color {
+        if (ftpWatts <= 0) return Color(0xFF38BDF8)
+        val pct = (watts.toDouble() / ftpWatts) * 100.0
+        return when {
+            pct < 55 -> Color(0xFF94A3B8)
+            pct <= 75 -> Color(0xFF38BDF8)
+            pct <= 90 -> Color(0xFF22C55E)
+            pct <= 105 -> Color(0xFFF59E0B)
+            pct <= 120 -> Color(0xFFF97316)
+            else -> Color(0xFFEF4444)
+        }
+    }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xC8111827))
+            .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (workout != null) {
+                Text(
+                    "${workout.name} · Avg ${workout.avgTargetWatts}W · ~${workout.estKcal} kcal · TSS ${workout.estTss.roundToInt()}",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val pct = ((elapsedS / max(1, workout.durationS)) * 100.0).roundToInt().coerceIn(0, 100)
+                Text("$pct%", color = Color(0xFF94A3B8), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            } else {
+                Text("Structured Workout", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = true)) {
+            if (workout == null || workout.steps.isEmpty()) {
+                Text(
+                    "Open Setup → Workout to generate a routine",
+                    color = Color(0xFF64748B),
+                    fontSize = 12.sp,
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val totalS = max(1, workout.durationS).toDouble()
+                    val maxPct = max(1.15, workout.steps.maxOf { it.targetPctFtp }) * 1.1
+                    val padT = 8f
+                    val padB = 6f
+                    val plotH = max(10f, h - padT - padB)
+                    var acc = 0.0
+                    for (st in workout.steps) {
+                        val x0 = ((acc / totalS) * (w - 8f) + 4f).toFloat()
+                        val bw = max(2f, ((st.durationS / totalS) * (w - 8f)).toFloat() - 2f)
+                        val bh = max(8f, ((st.targetPctFtp / maxPct) * plotH).toFloat())
+                        val y0 = padT + plotH - bh
+                        val col = zoneColor(st.targetWatts)
+                        val done = elapsedS >= acc + st.durationS
+                        val active = elapsedS >= acc && elapsedS < acc + st.durationS
+                        drawRect(
+                            color = col.copy(alpha = if (active) 0.95f else if (done) 0.35f else 0.65f),
+                            topLeft = Offset(x0, y0),
+                            size = Size(bw, bh),
+                        )
+                        if (active) {
+                            drawRect(
+                                color = Color.White,
+                                topLeft = Offset(x0, y0),
+                                size = Size(bw, bh),
+                                style = Stroke(width = 3f),
+                            )
+                        }
+                        acc += st.durationS
+                    }
+                    // FTP dashed line
+                    val ftpY = (padT + plotH - (1.0 / maxPct) * plotH).toFloat()
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.30f),
+                        start = Offset(4f, ftpY),
+                        end = Offset(w - 4f, ftpY),
+                        strokeWidth = 2f,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f)),
+                    )
+                    // Playhead
+                    val px = ((elapsedS.coerceIn(0.0, totalS) / totalS) * (w - 8f) + 4f).toFloat()
+                    drawLine(
+                        color = Color.White,
+                        start = Offset(px, 2f),
+                        end = Offset(px, padT + plotH),
+                        strokeWidth = 4f,
+                    )
                 }
             }
         }

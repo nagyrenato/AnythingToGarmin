@@ -3,18 +3,22 @@ package com.anythingtogarmin.app.service
 import android.content.Context
 import com.anythingtogarmin.app.ble.DiscoveredBleDevice
 import com.anythingtogarmin.app.ble.DualBleManager
+import com.anythingtogarmin.app.domain.ActiveWorkoutState
 import com.anythingtogarmin.app.domain.ActivityMode
 import com.anythingtogarmin.app.domain.CyclingPhysics
 import com.anythingtogarmin.app.domain.NativeCounterTracker
 import com.anythingtogarmin.app.domain.Physiology
 import com.anythingtogarmin.app.domain.RideState
 import com.anythingtogarmin.app.domain.RiderSettings
+import com.anythingtogarmin.app.domain.StructuredWorkout
+import com.anythingtogarmin.app.domain.StructuredWorkoutGenerator
 import com.anythingtogarmin.app.fit.CyclingLapSummary
 import com.anythingtogarmin.app.fit.CyclingRecordSample
 import com.anythingtogarmin.app.fit.CyclingSessionSummary
 import com.anythingtogarmin.app.fit.FitActivitySummary
 import com.anythingtogarmin.app.fit.FitConstants
 import com.anythingtogarmin.app.fit.FitEncoder
+import com.anythingtogarmin.app.fit.WalkLapSummary
 import com.anythingtogarmin.app.fit.WalkRecordSample
 import com.anythingtogarmin.app.fit.WalkSessionSummary
 import com.anythingtogarmin.app.routing.GeocodeResult
@@ -114,6 +118,14 @@ data class PostRideSummary(
 
 data class WorkoutUiSnapshot(
     val activityMode: ActivityMode = ActivityMode.BIKE,
+    val bikeSubmode: String = "route", // "route" | "workout"
+    val structuredWorkout: StructuredWorkout? = null,
+    val activeWorkoutState: ActiveWorkoutState? = null,
+    val rowSubmode: String = "free", // "free" | "workout"
+    val rowStructuredWorkout: StructuredWorkout? = null,
+    val activeRowWorkoutState: ActiveWorkoutState? = null,
+    val rowManualOffset: Int = 0,
+    val rowTargetLevel: Int = 1,
     val rideState: RideState = RideState.IDLE,
     val autoPaused: Boolean = false,
     val settings: RiderSettings = RiderSettings(),
@@ -209,6 +221,11 @@ class WorkoutController(context: Context) {
     val garmin = GarminSyncClient(tokensDir)
 
     @Volatile private var activityMode = ActivityMode.BIKE
+    @Volatile private var bikeSubmode = "route" // "route" | "workout"
+    private var structuredWorkout: StructuredWorkout? = null
+    private var workoutStepIdx = 0
+    private var workoutStepOffsetS = 0.0
+    private var workoutCompleted = false
     @Volatile private var rideState = RideState.IDLE
     @Volatile private var settings = loadSettings()
     private var autoPaused = false
@@ -245,8 +262,22 @@ class WorkoutController(context: Context) {
     private var walkTargetInclinePct = 0.0
     private var walkStepsTotal = 0.0
     private var walkCadenceSpm = 0
-    private var rowLevel = 8
+    private var rowLevel = 1
     private val rowMaxLevel = 15
+    @Volatile private var rowSubmode = "free" // "free" | "workout"
+    private var rowStructuredWorkout: StructuredWorkout? = null
+    private var rowWoStepIdx = 0
+    private var rowWoStepOffsetS = 0.0
+    private var rowWoCompleted = false
+    private var rowManualOffset = 0
+    private var rowTargetLevel = 1
+    private val walkLaps = mutableListOf<WalkLapSummary>()
+    private var walkLapStartIdx = 0
+    private var walkLapStartTs = 0.0
+    private var walkLapStartTimerS = 0.0
+    private var walkLapStartDistM = 0.0
+    private var walkLapStartKcal = 0.0
+    private var walkLapStartStrokes = 0.0
     private var rowSpm = 0
     private var rowStrokesTotal = 0.0
     private var rowSplit500mS: Double? = null
@@ -419,6 +450,8 @@ class WorkoutController(context: Context) {
                 gradeSensitivity = j.optDouble("grade_sensitivity", 1.0),
                 minLevel = j.optInt("min_level", 1),
                 maxLevel = j.optInt("max_level", 32),
+                rowBaseLevel = j.optInt("row_base_level", 1),
+                rowAutoResistance = j.optBoolean("row_auto_resistance", false),
                 autoLapKm = j.optDouble("auto_lap_km", 0.0),
                 autoStart = j.optBoolean("auto_start", true),
                 autoPause = j.optBoolean("auto_pause", true),
@@ -449,6 +482,8 @@ class WorkoutController(context: Context) {
                 .put("grade_sensitivity", s.gradeSensitivity)
                 .put("min_level", s.minLevel)
                 .put("max_level", s.maxLevel)
+                .put("row_base_level", s.rowBaseLevel)
+                .put("row_auto_resistance", s.rowAutoResistance)
                 .put("auto_lap_km", s.autoLapKm)
                 .put("auto_start", s.autoStart)
                 .put("auto_pause", s.autoPause)
@@ -462,11 +497,19 @@ class WorkoutController(context: Context) {
     }
 
     fun updateSettings(transform: (RiderSettings) -> RiderSettings) {
+        var needRowCtrl = false
         synchronized(stateLock) {
+            val prevAuto = settings.rowAutoResistance
             settings = transform(settings).sanitized()
             saveSettingsFile()
-            recomputeTargetResistance(forceBle = activityMode == ActivityMode.BIKE)
+            if (activityMode == ActivityMode.BIKE) {
+                recomputeTargetResistance(forceBle = true)
+            } else if (activityMode == ActivityMode.ROW && settings.rowAutoResistance) {
+                recomputeRowerResistance(forceBle = true)
+                needRowCtrl = !prevAuto
+            }
         }
+        if (needRowCtrl) ble.requestRowerControl()
         emitSnapshot()
     }
 
@@ -654,18 +697,249 @@ class WorkoutController(context: Context) {
         return target
     }
 
+    fun setBikeSubmode(submode: String): String? {
+        if (submode !in listOf("route", "workout")) return "Invalid bike submode"
+        synchronized(stateLock) {
+            if (rideState in listOf(RideState.RIDING, RideState.PAUSED)) {
+                return "Stop the active workout before switching between Route and Workout"
+            }
+            bikeSubmode = submode
+            workoutStepIdx = 0
+            workoutStepOffsetS = 0.0
+            workoutCompleted = false
+            if (submode == "workout") {
+                gradePct = 0.0
+                effectiveGradePct = 0.0
+                if (structuredWorkout == null) {
+                    structuredWorkout = StructuredWorkoutGenerator.generate(40, "moderate", null, settings)
+                }
+                recomputeTargetResistance(forceBle = true)
+                lastEvent = "Workout ready: ${structuredWorkout?.name}"
+            } else {
+                recomputeTargetResistance(forceBle = true)
+                lastEvent = "Switched to Route mode"
+            }
+        }
+        emitSnapshot()
+        return null
+    }
+
+    fun generateWorkout(durationMin: Int, intensity: String, targetKcal: Int?, style: String = "classic"): Result<StructuredWorkout> {
+        synchronized(stateLock) {
+            if (rideState in listOf(RideState.RIDING, RideState.PAUSED)) {
+                return Result.failure(IllegalStateException("Stop the active workout before generating a new routine"))
+            }
+            val wo = StructuredWorkoutGenerator.generate(durationMin, intensity, targetKcal, settings, style)
+            structuredWorkout = wo
+            bikeSubmode = "workout"
+            workoutStepIdx = 0
+            workoutStepOffsetS = 0.0
+            workoutCompleted = false
+            manualOffset = 0
+            gradePct = 0.0
+            effectiveGradePct = 0.0
+            recomputeTargetResistance(forceBle = true)
+            lastEvent = "Generated routine: ${wo.name} (~${wo.estKcal} kcal)"
+            emitSnapshot()
+            return Result.success(wo)
+        }
+    }
+
+    fun skipWorkoutStep(): String? {
+        val msg = synchronized(stateLock) {
+            val wo = structuredWorkout
+            if (activityMode != ActivityMode.BIKE || bikeSubmode != "workout" || wo == null ||
+                rideState !in listOf(RideState.RIDING, RideState.PAUSED)
+            ) return "No active structured workout"
+            val woT = sessionTimerS + workoutStepOffsetS
+            val pos = wo.stepAt(woT)
+            if (pos.index + 1 >= wo.steps.size) {
+                workoutCompleted = true
+                lastEvent = "Workout complete! Cool down or press Stop to save."
+                "Workout complete! Press Stop to save."
+            } else {
+                val acc = wo.steps.take(pos.index + 1).sumOf { it.durationS }.toDouble()
+                workoutStepOffsetS = acc - sessionTimerS
+                workoutStepIdx = pos.index + 1
+                closeLap(0)
+                recomputeTargetResistance(forceBle = true)
+                val nxt = wo.steps[pos.index + 1]
+                lastEvent = "Skipped to: ${nxt.name} (${nxt.targetWatts}W · Lvl ${nxt.targetLevel})"
+                "Skipped to ${nxt.name}"
+            }
+        }
+        emitSnapshot()
+        return msg
+    }
+
+    fun setRowSubmode(submode: String): String? {
+        if (submode !in listOf("free", "workout")) return "Invalid row submode"
+        synchronized(stateLock) {
+            if (rideState in listOf(RideState.RIDING, RideState.PAUSED)) {
+                return "Stop the active workout before switching between Free Row and Workout"
+            }
+            rowSubmode = submode
+            rowWoStepIdx = 0
+            rowWoStepOffsetS = 0.0
+            rowWoCompleted = false
+            if (submode == "workout") {
+                if (rowStructuredWorkout == null) {
+                    rowStructuredWorkout = StructuredWorkoutGenerator.generateRowing(25, "moderate", null, settings)
+                }
+                recomputeRowerResistance(forceBle = true)
+                lastEvent = "Row workout ready: ${rowStructuredWorkout?.name}"
+            } else {
+                lastEvent = "Switched to Free Row mode"
+            }
+        }
+        emitSnapshot()
+        return null
+    }
+
+    fun generateRowWorkout(durationMin: Int, intensity: String, targetKcal: Int?, style: String = "classic"): Result<StructuredWorkout> {
+        synchronized(stateLock) {
+            if (rideState in listOf(RideState.RIDING, RideState.PAUSED)) {
+                return Result.failure(IllegalStateException("Stop the active workout before generating a new routine"))
+            }
+            val wo = StructuredWorkoutGenerator.generateRowing(durationMin, intensity, targetKcal, settings, style)
+            rowStructuredWorkout = wo
+            rowSubmode = "workout"
+            rowWoStepIdx = 0
+            rowWoStepOffsetS = 0.0
+            rowWoCompleted = false
+            rowManualOffset = 0
+            recomputeRowerResistance(forceBle = true)
+            lastEvent = "Generated row routine: ${wo.name} (~${wo.estKcal} kcal)"
+            emitSnapshot()
+            return Result.success(wo)
+        }
+    }
+
+    fun skipRowWorkoutStep(): String? {
+        val msg = synchronized(stateLock) {
+            val wo = rowStructuredWorkout
+            if (activityMode != ActivityMode.ROW || rowSubmode != "workout" || wo == null ||
+                rideState !in listOf(RideState.RIDING, RideState.PAUSED)
+            ) return "No active rowing workout"
+            val woT = sessionTimerS + rowWoStepOffsetS
+            val pos = wo.stepAt(woT)
+            if (pos.index + 1 >= wo.steps.size) {
+                rowWoCompleted = true
+                lastEvent = "Rowing workout complete! Cool down or press Stop to save."
+                "Rowing workout complete!"
+            } else {
+                rowWoStepOffsetS += pos.stepRemainingS + 0.05
+                rowWoStepIdx = pos.index + 1
+                if (walkSamples.isNotEmpty()) closeWalkLap(2)
+                recomputeRowerResistance(forceBle = true)
+                val nxt = wo.steps[pos.index + 1]
+                "Skipped to: ${nxt.name} (${nxt.targetWatts}W · ${nxt.targetCadenceRpm} spm · Lvl ${nxt.targetLevel})"
+            }
+        }
+        emitSnapshot()
+        return msg
+    }
+
+    fun adjustRowResistance(delta: Int, reset: Boolean = false): Int? {
+        val target: Int?
+        synchronized(stateLock) {
+            if (!settings.rowAutoResistance) {
+                lastEvent = "Enable experimental Rower Auto-Resistance in Setup first"
+                return null
+            }
+            if (rowSubmode == "workout" && rowStructuredWorkout != null) {
+                rowManualOffset = if (reset) 0 else (rowManualOffset + delta).coerceIn(-10, 10)
+                recomputeRowerResistance(forceBle = true)
+                target = rowTargetLevel
+                lastEvent = "Rower resistance offset: ${if (rowManualOffset >= 0) "+" else ""}$rowManualOffset (Lvl $rowTargetLevel)"
+            } else {
+                rowLevel = (rowLevel + delta).coerceIn(1, rowMaxLevel)
+                rowTargetLevel = rowLevel
+                ble.applyRowerResistance(rowLevel, rowMaxLevel, force = true)
+                target = rowLevel
+                lastEvent = "Rower target resistance: Lvl $rowLevel"
+            }
+        }
+        emitSnapshot()
+        return target
+    }
+
+    private fun recomputeRowerResistance(forceBle: Boolean) {
+        if (activityMode != ActivityMode.ROW) return
+        val tgt = if (rowSubmode == "workout" && rowStructuredWorkout != null) {
+            val woT = sessionTimerS + rowWoStepOffsetS
+            (rowStructuredWorkout!!.stepAt(woT).step.targetLevel + rowManualOffset).coerceIn(1, rowMaxLevel)
+        } else {
+            rowLevel.coerceIn(1, rowMaxLevel)
+        }
+        rowTargetLevel = tgt
+        if (settings.rowAutoResistance && (rideState == RideState.RIDING || forceBle)) {
+            ble.applyRowerResistance(tgt, rowMaxLevel, force = forceBle)
+        }
+    }
+
+    private fun closeWalkLap(trigger: Int = 2) {
+        val nowS = System.currentTimeMillis() / 1000.0
+        val seg = if (walkLapStartIdx in walkSamples.indices) walkSamples.subList(walkLapStartIdx, walkSamples.size) else emptyList()
+        val timerS = max(1.0, sessionTimerS - walkLapStartTimerS)
+        val elapsedS = max(timerS, nowS - (if (walkLapStartTs > 0.0) walkLapStartTs else sessionStartTs.takeIf { it > 0.0 } ?: nowS))
+        val distM = max(0.0, sessionDistanceM - walkLapStartDistM)
+        val kcal = max(0, (sessionCaloriesKcal - walkLapStartKcal).roundToInt())
+        val strokes = max(0, (rowStrokesTotal - walkLapStartStrokes).roundToInt())
+        val hrs = seg.mapNotNull { it.heartRateBpm }
+        val cads = seg.mapNotNull { it.cadenceSpm?.takeIf { c -> c > 0 } }
+        val pwrs = seg.mapNotNull { it.powerWatts }
+        val spds = seg.map { it.speedKmh / 3.6 }
+        val avgSpd = if (timerS > 0.0) distM / timerS else 0.0
+        walkLaps.add(
+            WalkLapSummary(
+                startUnixTs = if (walkLapStartTs > 0.0) walkLapStartTs else sessionStartTs.takeIf { it > 0.0 } ?: (nowS - timerS),
+                endUnixTs = nowS,
+                elapsedS = elapsedS,
+                timerS = timerS,
+                distanceM = distM,
+                caloriesKcal = kcal,
+                totalStrides = strokes,
+                avgSpeedMps = avgSpd,
+                maxSpeedMps = spds.maxOrNull() ?: avgSpd,
+                avgHr = hrs.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
+                maxHr = hrs.maxOrNull(),
+                avgCadence = cads.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
+                maxCadence = cads.maxOrNull(),
+                avgPower = pwrs.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
+                maxPower = pwrs.maxOrNull(),
+                lapTrigger = trigger,
+            )
+        )
+        walkLapStartIdx = walkSamples.size
+        walkLapStartTs = nowS
+        walkLapStartTimerS = sessionTimerS
+        walkLapStartDistM = sessionDistanceM
+        walkLapStartKcal = sessionCaloriesKcal
+        walkLapStartStrokes = rowStrokesTotal
+    }
+
     fun startOrResume(auto: Boolean = false): String? {
         var newState: RideState? = null
         synchronized(stateLock) {
             val nowS = System.currentTimeMillis() / 1000.0
             if (rideState == RideState.IDLE || rideState == RideState.FINISHED) {
-                if (activityMode == ActivityMode.BIKE && route == null) {
-                    return "Create, generate, or import a route first"
+                if (activityMode == ActivityMode.BIKE) {
+                    if (bikeSubmode == "workout" && structuredWorkout == null) {
+                        return "Generate a structured workout first"
+                    }
+                    if (bikeSubmode != "workout" && route == null) {
+                        return "Create, generate, or import a route first"
+                    }
+                } else if (activityMode == ActivityMode.ROW && rowSubmode == "workout" && rowStructuredWorkout == null) {
+                    return "Generate a rowing workout first"
                 }
                 sessionStartTs = nowS
                 sessionElapsedS = 0.0; sessionTimerS = 0.0; sessionDistanceM = 0.0; routeDistM = 0.0; routeReversed = false
                 sessionCaloriesKcal = 0.0; sessionAscentM = 0.0; sessionDescentM = 0.0; sessionWorkJ = 0.0
-                cyclingSamples.clear(); walkSamples.clear(); laps.clear(); pauseEvents.clear()
+                cyclingSamples.clear(); walkSamples.clear(); laps.clear(); walkLaps.clear(); pauseEvents.clear()
+                walkLapStartIdx = 0; walkLapStartTs = nowS; walkLapStartTimerS = 0.0
+                walkLapStartDistM = 0.0; walkLapStartKcal = 0.0; walkLapStartStrokes = 0.0
                 lastRecordSec = -1; lastNativePowerW = 0; lastNativePowerTs = 0.0
                 walkStepsTotal = 0.0; rowStrokesTotal = 0.0; rowBestSplit500mS = null
                 walkDistTracker.reset(ble.walkTel.nativeDistanceM)
@@ -675,16 +949,27 @@ class WorkoutController(context: Context) {
                 resetLiveAnalytics()
                 autoPaused = false; inactiveSinceTs = null; activeSinceTs = null
                 postRideSummary = null
+                workoutStepIdx = 0; workoutStepOffsetS = 0.0; workoutCompleted = false
 
-                if (activityMode == ActivityMode.BIKE && route != null) {
+                if (activityMode == ActivityMode.BIKE) {
                     manualOffset = 0
-                    val p0 = route!!.sampleAtDistance(0.0)
-                    lat = p0.lat; lon = p0.lon; elevM = p0.elevM; bearingDeg = p0.bearingDeg; gradePct = p0.gradePct
-                    lastElevM = elevM
-                    lapStartIdx = 0; lapStartTs = nowS; lapStartTimerS = 0.0; lapStartDistM = 0.0
-                    lapStartKcal = 0.0; lapStartAsc = 0.0; lapStartDesc = 0.0; lapStartWorkJ = 0.0
-                    nextAutoLapM = if (settings.autoLapKm > 0.0) settings.autoLapKm * 1000.0 else 1e12
-                    lastEvent = "${if (auto) "Auto-started" else "Ride started"}: ${route!!.name}"
+                    if (bikeSubmode == "workout" && structuredWorkout != null) {
+                        val wo = structuredWorkout!!
+                        gradePct = 0.0; effectiveGradePct = 0.0
+                        targetLevel = wo.stepAt(0.0).step.targetLevel
+                        lapStartIdx = 0; lapStartTs = nowS; lapStartTimerS = 0.0; lapStartDistM = 0.0
+                        lapStartKcal = 0.0; lapStartAsc = 0.0; lapStartDesc = 0.0; lapStartWorkJ = 0.0
+                        nextAutoLapM = 1e12
+                        lastEvent = "${if (auto) "Auto-started" else "Workout started"}: ${wo.name}"
+                    } else if (route != null) {
+                        val p0 = route!!.sampleAtDistance(0.0)
+                        lat = p0.lat; lon = p0.lon; elevM = p0.elevM; bearingDeg = p0.bearingDeg; gradePct = p0.gradePct
+                        lastElevM = elevM
+                        lapStartIdx = 0; lapStartTs = nowS; lapStartTimerS = 0.0; lapStartDistM = 0.0
+                        lapStartKcal = 0.0; lapStartAsc = 0.0; lapStartDesc = 0.0; lapStartWorkJ = 0.0
+                        nextAutoLapM = if (settings.autoLapKm > 0.0) settings.autoLapKm * 1000.0 else 1e12
+                        lastEvent = "${if (auto) "Auto-started" else "Ride started"}: ${route!!.name}"
+                    }
                 } else if (activityMode == ActivityMode.WALK) {
                     if (auto && speedKmh >= 0.4) {
                         walkTargetSpeedKmh = (speedKmh * 10.0).roundToInt() / 10.0
@@ -694,7 +979,18 @@ class WorkoutController(context: Context) {
                     }
                     lastEvent = "${if (auto) "Auto-started" else "Started"} Virtual Walk"
                 } else {
-                    lastEvent = if (auto) "Auto-started Indoor Rowing" else "Indoor Rowing started"
+                    rowManualOffset = 0; rowWoStepIdx = 0; rowWoStepOffsetS = 0.0; rowWoCompleted = false
+                    if (rowSubmode == "workout" && rowStructuredWorkout != null) {
+                        val st0 = rowStructuredWorkout!!.stepAt(0.0).step
+                        rowTargetLevel = st0.targetLevel
+                        if (settings.rowAutoResistance) {
+                            ble.requestRowerControl()
+                            ble.applyRowerResistance(st0.targetLevel, rowMaxLevel, force = true)
+                        }
+                        lastEvent = "${if (auto) "Auto-started" else "Row workout started"}: ${rowStructuredWorkout!!.name}"
+                    } else {
+                        lastEvent = if (auto) "Auto-started Indoor Rowing" else "Indoor Rowing started"
+                    }
                 }
                 rideState = RideState.RIDING
                 newState = rideState
@@ -757,7 +1053,9 @@ class WorkoutController(context: Context) {
             cyclingSamples.clear()
             walkSamples.clear()
             laps.clear()
+            walkLaps.clear()
             pauseEvents.clear()
+            rowWoStepIdx = 0; rowWoStepOffsetS = 0.0; rowWoCompleted = false; rowManualOffset = 0
             lastRecordSec = -1
             walkStepsTotal = 0.0
             rowStrokesTotal = 0.0
@@ -767,6 +1065,9 @@ class WorkoutController(context: Context) {
             rowDistTracker.reset(ble.rowTel.nativeDistanceM)
             rowStrokesTracker.reset(ble.rowTel.nativeStrokes)
             resetLiveAnalytics()
+            workoutStepIdx = 0
+            workoutStepOffsetS = 0.0
+            workoutCompleted = false
             postRideSummary = null
             if (mode == ActivityMode.BIKE && route != null) {
                 val p0 = route!!.sampleAtDistance(0.0)
@@ -811,6 +1112,7 @@ class WorkoutController(context: Context) {
             mode = activityMode
             if (mode == ActivityMode.WALK) ble.sendTreadmillStop()
             if (mode == ActivityMode.BIKE) closeLap(7)
+            else if (mode == ActivityMode.ROW && rowSubmode == "workout") closeWalkLap(7)
             rideState = RideState.FINISHED
             autoPaused = false; inactiveSinceTs = null; activeSinceTs = null
 
@@ -960,8 +1262,17 @@ class WorkoutController(context: Context) {
     // 5 Hz Physics, Auto-Start/Auto-Pause, Resistance & 1 Hz Recording
     // -----------------------------------------------------------------------
     private fun recomputeTargetResistance(forceBle: Boolean) {
-        val (effG, desiredClamped) = CyclingPhysics.desiredResistanceLevel(gradePct, settings, manualOffset)
-        effectiveGradePct = effG
+        val desiredClamped: Double
+        if (bikeSubmode == "workout" && structuredWorkout != null) {
+            val woT = sessionTimerS + workoutStepOffsetS
+            val st = structuredWorkout!!.stepAt(woT).step
+            effectiveGradePct = 0.0
+            desiredClamped = (st.targetLevel + manualOffset).toDouble().coerceIn(settings.minLevel.toDouble(), settings.maxLevel.toDouble())
+        } else {
+            val (effG, d) = CyclingPhysics.desiredResistanceLevel(gradePct, settings, manualOffset)
+            effectiveGradePct = effG
+            desiredClamped = d
+        }
         val liveBle = activityMode == ActivityMode.BIKE && ble.eqGattReady
         val refLvl = if (liveBle && ble.lastSentLevel > 0) ble.lastSentLevel else targetLevel
         val needChange = forceBle || abs(desiredClamped - refLvl) >= 0.85
@@ -986,7 +1297,14 @@ class WorkoutController(context: Context) {
         when {
             rideState == RideState.IDLE -> {
                 if (settings.autoStart && isActive) {
-                    if (activityMode == ActivityMode.BIKE && route == null) {
+                    if (activityMode == ActivityMode.BIKE) {
+                        if (bikeSubmode == "workout" && structuredWorkout == null) {
+                            activeSinceTs = null; return
+                        }
+                        if (bikeSubmode != "workout" && route == null) {
+                            activeSinceTs = null; return
+                        }
+                    } else if (activityMode == ActivityMode.ROW && rowSubmode == "workout" && rowStructuredWorkout == null) {
                         activeSinceTs = null; return
                     }
                     if (activeSinceTs == null) activeSinceTs = nowS
@@ -1067,7 +1385,23 @@ class WorkoutController(context: Context) {
                 powerWatts.toDouble(), hrBpm, settings.weightKg, settings.heightCm, settings.age, settings.sex
             ) * dt
 
-            route?.let { r ->
+            if (bikeSubmode == "workout" && structuredWorkout != null) {
+                val wo = structuredWorkout!!
+                val woT = sessionTimerS + workoutStepOffsetS
+                val pos = wo.stepAt(woT)
+                if (pos.index > workoutStepIdx) {
+                    workoutStepIdx = pos.index
+                    closeLap(2)
+                    recomputeTargetResistance(forceBle = true)
+                    lastEvent = "Next block: ${pos.step.name} (${pos.step.targetWatts}W · Lvl ${pos.step.targetLevel})"
+                }
+                if (woT >= wo.durationS && !workoutCompleted) {
+                    workoutCompleted = true
+                    closeLap(2)
+                    lastEvent = "Structured workout complete! Cool down or press Stop to save."
+                }
+                gradePct = 0.0
+            } else route?.let { r ->
                 if (r.totalDistanceM > 1.0) {
                     val totD = r.totalDistanceM
                     if (!routeReversed) {
@@ -1098,7 +1432,7 @@ class WorkoutController(context: Context) {
                 }
             }
             val de = elevM - lastElevM
-            if (abs(de) < 50.0) {
+            if (bikeSubmode != "workout" && abs(de) < 50.0) {
                 if (de > 0) sessionAscentM += de else sessionDescentM += -de
             }
             lastElevM = elevM
@@ -1116,8 +1450,12 @@ class WorkoutController(context: Context) {
                 cyclingSamples.add(
                     CyclingRecordSample(
                         unixTimestamp = nowS, elapsedS = sessionTimerS, speedKmh = speedKmh,
-                        distanceM = sessionDistanceM, latitudeDeg = lat, longitudeDeg = lon,
-                        altitudeM = elevM, gradePct = gradePct, heartRateBpm = hrBpm,
+                        distanceM = sessionDistanceM,
+                        latitudeDeg = if (bikeSubmode == "workout") null else lat,
+                        longitudeDeg = if (bikeSubmode == "workout") null else lon,
+                        altitudeM = if (bikeSubmode == "workout") 80.0 else elevM,
+                        gradePct = if (bikeSubmode == "workout") 0.0 else gradePct,
+                        heartRateBpm = hrBpm,
                         cadenceRpm = if (ble.equipmentConnected.value) cadenceRpm else null,
                         powerWatts = powerWatts, resistanceLevel = ble.bikeTel.resistanceLevel ?: targetLevel,
                         caloriesKcal = sessionCaloriesKcal.roundToInt(),
@@ -1229,6 +1567,22 @@ class WorkoutController(context: Context) {
             rowSplit500mS?.takeIf { it in 50.0..400.0 }?.let { sp ->
                 if (rowBestSplit500mS == null || sp < rowBestSplit500mS!!) rowBestSplit500mS = sp
             }
+            if (rowSubmode == "workout" && rowStructuredWorkout != null) {
+                val wo = rowStructuredWorkout!!
+                val woT = sessionTimerS + rowWoStepOffsetS
+                val pos = wo.stepAt(woT)
+                if (pos.index > rowWoStepIdx) {
+                    rowWoStepIdx = pos.index
+                    closeWalkLap(2)
+                    recomputeRowerResistance(forceBle = true)
+                    lastEvent = "Next row block: ${pos.step.name} (${pos.step.targetWatts}W · ${pos.step.targetCadenceRpm} spm · Lvl ${pos.step.targetLevel})"
+                }
+                if (woT >= wo.durationS && !rowWoCompleted) {
+                    rowWoCompleted = true
+                    closeWalkLap(2)
+                    lastEvent = "Rowing workout complete! Cool down or press Stop to save."
+                }
+            }
             sessionCaloriesKcal += Physiology.estimateRowingKcalPerSec(
                 powerWatts, rowSpm.toDouble(), settings.weightKg, hrBpm, settings.heightCm, settings.age, settings.sex
             ) * dt
@@ -1338,8 +1692,18 @@ class WorkoutController(context: Context) {
 
     private fun buildCyclingSummary(nowS: Double): Pair<CyclingSessionSummary, String> {
         val prof = garmin.deviceProfile
-        val subSport = if (settings.sportMode == "road") FitConstants.SUB_SPORT_ROAD else FitConstants.SUB_SPORT_VIRTUAL_ACTIVITY
-        val name = route?.name?.takeIf { it.isNotBlank() } ?: if (subSport == FitConstants.SUB_SPORT_ROAD) "Road Ride" else "Virtual Ride"
+        val subSport = if (bikeSubmode == "workout") {
+            FitConstants.SUB_SPORT_INDOOR_CYCLING
+        } else if (settings.sportMode == "road") {
+            FitConstants.SUB_SPORT_ROAD
+        } else {
+            FitConstants.SUB_SPORT_VIRTUAL_ACTIVITY
+        }
+        val name = if (bikeSubmode == "workout" && structuredWorkout != null) {
+            structuredWorkout!!.name
+        } else {
+            route?.name?.takeIf { it.isNotBlank() } ?: if (subSport == FitConstants.SUB_SPORT_ROAD) "Road Ride" else "Virtual Ride"
+        }
         val s = CyclingSessionSummary(
             startUnixTs = if (sessionStartTs > 0) sessionStartTs else nowS - max(1.0, sessionTimerS),
             endUnixTs = nowS,
@@ -1369,7 +1733,9 @@ class WorkoutController(context: Context) {
         val isRow = activityMode == ActivityMode.ROW
         val sport = if (isRow) FitConstants.SPORT_ROWING else if (walkSport == "running") FitConstants.SPORT_RUNNING else FitConstants.SPORT_WALKING
         val subSport = if (isRow) FitConstants.SUB_SPORT_INDOOR_ROWING else FitConstants.SUB_SPORT_VIRTUAL_ACTIVITY
-        val name = if (isRow) "Indoor Rowing" else if (walkSport == "running") "Virtual Run" else "Virtual Walk"
+        val name = if (isRow) {
+            if (rowSubmode == "workout" && rowStructuredWorkout != null) rowStructuredWorkout!!.name else "Indoor Rowing"
+        } else if (walkSport == "running") "Virtual Run" else "Virtual Walk"
         val steps = if (isRow) rowStrokesTotal.roundToInt() else walkStepsTotal.roundToInt()
         val s = WalkSessionSummary(
             startUnixTs = if (sessionStartTs > 0) sessionStartTs else nowS - max(1.0, sessionTimerS),
@@ -1389,6 +1755,7 @@ class WorkoutController(context: Context) {
             garminSerialNumber = prof.serialNumber,
             garminSoftwareVersion = prof.softwareVersion,
             samples = walkSamples.toList(),
+            laps = if (isRow && rowSubmode == "workout") walkLaps.toList() else emptyList(),
         )
         return s to name
     }
@@ -1411,6 +1778,17 @@ class WorkoutController(context: Context) {
             .put("version", 1)
             .put("saved_ts_s", nowS)
             .put("activity_mode", activityMode.key)
+            .put("bike_submode", bikeSubmode)
+            .put("workout_step_idx", workoutStepIdx)
+            .put("workout_step_offset_s", workoutStepOffsetS)
+            .put("workout_completed", workoutCompleted)
+            .put("row_submode", rowSubmode)
+            .put("row_wo_step_idx", rowWoStepIdx)
+            .put("row_wo_step_offset_s", rowWoStepOffsetS)
+            .put("row_wo_completed", rowWoCompleted)
+            .apply {
+                rowStructuredWorkout?.let { put("row_structured_workout", it.toJson()) }
+            }
             .put("activity_name", actName)
             .put("session_start_ts", sessionStartTs)
             .put("session_elapsed_s", sessionElapsedS)
@@ -1443,6 +1821,9 @@ class WorkoutController(context: Context) {
         root.put("pause_events", pausesArr)
 
         if (activityMode == ActivityMode.BIKE) {
+            if (bikeSubmode == "workout") {
+                structuredWorkout?.let { root.put("structured_workout", it.toJson()) }
+            }
             route?.let { r ->
                 val coordsArr = JSONArray()
                 for (p in r.points) coordsArr.put(JSONArray().put(p.lat).put(p.lon).put(p.elevM))
@@ -1453,7 +1834,7 @@ class WorkoutController(context: Context) {
                 sArr.put(
                     JSONArray()
                         .put(s.unixTimestamp).put(s.elapsedS).put(s.speedKmh).put(s.distanceM)
-                        .put(s.latitudeDeg).put(s.longitudeDeg).put(s.altitudeM).put(s.gradePct)
+                        .put(s.latitudeDeg ?: JSONObject.NULL).put(s.longitudeDeg ?: JSONObject.NULL).put(s.altitudeM).put(s.gradePct)
                         .put(s.heartRateBpm ?: JSONObject.NULL)
                         .put(s.cadenceRpm ?: JSONObject.NULL)
                         .put(s.powerWatts ?: JSONObject.NULL)
@@ -1616,6 +1997,23 @@ class WorkoutController(context: Context) {
                 resetLiveAnalytics()
 
                 if (mode == ActivityMode.BIKE) {
+                    bikeSubmode = j.optString("bike_submode", "route")
+                    workoutStepIdx = j.optInt("workout_step_idx", 0)
+                    workoutStepOffsetS = j.optDouble("workout_step_offset_s", 0.0)
+                    workoutCompleted = j.optBoolean("workout_completed", false)
+                    j.optJSONObject("structured_workout")?.let { woJson ->
+                        structuredWorkout = StructuredWorkout.fromJson(woJson)
+                    }
+                } else if (mode == ActivityMode.ROW) {
+                    rowSubmode = j.optString("row_submode", "free")
+                    rowWoStepIdx = j.optInt("row_wo_step_idx", 0)
+                    rowWoStepOffsetS = j.optDouble("row_wo_step_offset_s", 0.0)
+                    rowWoCompleted = j.optBoolean("row_wo_completed", false)
+                    j.optJSONObject("row_structured_workout")?.let { woJson ->
+                        rowStructuredWorkout = StructuredWorkout.fromJson(woJson)
+                    }
+                }
+                if (mode == ActivityMode.BIKE) {
                     j.optJSONObject("route")?.let { rObj ->
                         val coordsArr = rObj.optJSONArray("coords")
                         if (coordsArr != null && coordsArr.length() >= 2) {
@@ -1641,7 +2039,8 @@ class WorkoutController(context: Context) {
                                 CyclingRecordSample(
                                     unixTimestamp = r.getDouble(0), elapsedS = r.getDouble(1),
                                     speedKmh = r.getDouble(2), distanceM = r.getDouble(3),
-                                    latitudeDeg = r.getDouble(4), longitudeDeg = r.getDouble(5),
+                                    latitudeDeg = if (r.isNull(4)) null else r.getDouble(4),
+                                    longitudeDeg = if (r.isNull(5)) null else r.getDouble(5),
                                     altitudeM = r.getDouble(6), gradePct = r.getDouble(7),
                                     heartRateBpm = if (r.isNull(8)) null else r.getInt(8),
                                     cadenceRpm = if (r.isNull(9)) null else r.getInt(9),
@@ -1903,8 +2302,79 @@ class WorkoutController(context: Context) {
             val prof = garmin.deviceProfile
             val unsynced = cachedActivities.count { it.syncState == "unsynced" }
 
+            val activeWoState: ActiveWorkoutState? = if (bikeSubmode == "workout" && structuredWorkout != null) {
+                val wo = structuredWorkout!!
+                val woT = sessionTimerS + workoutStepOffsetS
+                val pos = wo.stepAt(woT)
+                val nxt = wo.steps.getOrNull(pos.index + 1)
+                ActiveWorkoutState(
+                    name = wo.name,
+                    intensity = wo.intensity,
+                    durationS = wo.durationS,
+                    elapsedS = min(wo.durationS.toDouble(), woT),
+                    remainingS = max(0.0, wo.durationS - woT),
+                    completed = workoutCompleted,
+                    targetKcal = wo.targetKcal,
+                    estKcal = wo.estKcal,
+                    stepIdx = pos.index,
+                    stepCount = wo.steps.size,
+                    stepName = pos.step.name,
+                    stepKind = pos.step.kind,
+                    stepDurationS = pos.step.durationS,
+                    stepElapsedS = pos.stepElapsedS,
+                    stepRemainingS = pos.stepRemainingS,
+                    targetWatts = pos.step.targetWatts,
+                    targetPctFtp = pos.step.targetPctFtp,
+                    targetCadenceRpm = pos.step.targetCadenceRpm,
+                    targetLevel = (pos.step.targetLevel + manualOffset).coerceIn(settings.minLevel, settings.maxLevel),
+                    nextName = nxt?.name ?: "Finish",
+                    nextWatts = nxt?.targetWatts ?: 0,
+                    nextDurationS = nxt?.durationS ?: 0,
+                )
+            } else null
+
+            val activeRowWoState: ActiveWorkoutState? = if (rowSubmode == "workout" && rowStructuredWorkout != null) {
+                val rwo = rowStructuredWorkout!!
+                val rwoT = sessionTimerS + rowWoStepOffsetS
+                val rpos = rwo.stepAt(rwoT)
+                val rnxt = rwo.steps.getOrNull(rpos.index + 1)
+                ActiveWorkoutState(
+                    name = rwo.name,
+                    intensity = rwo.intensity,
+                    durationS = rwo.durationS,
+                    elapsedS = min(rwo.durationS.toDouble(), rwoT),
+                    remainingS = max(0.0, rwo.durationS - rwoT),
+                    completed = rowWoCompleted,
+                    targetKcal = rwo.targetKcal,
+                    estKcal = rwo.estKcal,
+                    stepIdx = rpos.index,
+                    stepCount = rwo.steps.size,
+                    stepName = rpos.step.name,
+                    stepKind = rpos.step.kind,
+                    stepDurationS = rpos.step.durationS,
+                    stepElapsedS = rpos.stepElapsedS,
+                    stepRemainingS = rpos.stepRemainingS,
+                    targetWatts = rpos.step.targetWatts,
+                    targetPctFtp = rpos.step.targetPctFtp,
+                    targetCadenceRpm = rpos.step.targetCadenceRpm,
+                    targetLevel = (rpos.step.targetLevel + rowManualOffset).coerceIn(1, rowMaxLevel),
+                    nextName = rnxt?.name ?: "Finish",
+                    nextWatts = rnxt?.targetWatts ?: 0,
+                    nextDurationS = rnxt?.durationS ?: 0,
+                    targetSplit500mS = rpos.step.targetSplit500mS ?: StructuredWorkoutGenerator.rowWattsToSplit500m(rpos.step.targetWatts.toDouble()),
+                )
+            } else null
+
             WorkoutUiSnapshot(
                 activityMode = activityMode,
+                bikeSubmode = bikeSubmode,
+                structuredWorkout = structuredWorkout,
+                activeWorkoutState = activeWoState,
+                rowSubmode = rowSubmode,
+                rowStructuredWorkout = rowStructuredWorkout,
+                activeRowWorkoutState = activeRowWoState,
+                rowManualOffset = rowManualOffset,
+                rowTargetLevel = rowTargetLevel,
                 rideState = rideState,
                 autoPaused = autoPaused,
                 settings = settings,

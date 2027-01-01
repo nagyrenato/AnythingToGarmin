@@ -112,6 +112,9 @@ class MainActivity : ComponentActivity() {
                     val spd = controller.adjustWalkSpeed(+0.1)
                     externalToast = "Speed ${"%.1f".format(spd)} km/h"
                     return true
+                } else if (mode == ActivityMode.ROW && controller.uiState.value.settings.rowAutoResistance) {
+                    controller.adjustRowResistance(+1)?.let { externalToast = "Rower Lvl $it" }
+                    return true
                 }
             }
             KeyEvent.KEYCODE_VOLUME_DOWN -> {
@@ -122,6 +125,9 @@ class MainActivity : ComponentActivity() {
                 } else if (mode == ActivityMode.WALK) {
                     val spd = controller.adjustWalkSpeed(-0.1)
                     externalToast = "Speed ${"%.1f".format(spd)} km/h"
+                    return true
+                } else if (mode == ActivityMode.ROW && controller.uiState.value.settings.rowAutoResistance) {
+                    controller.adjustRowResistance(-1)?.let { externalToast = "Rower Lvl $it" }
                     return true
                 }
             }

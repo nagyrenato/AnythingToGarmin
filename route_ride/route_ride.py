@@ -57,12 +57,14 @@ from fit_encoder import (
     SPORT_ROWING,
     SPORT_RUNNING,
     SPORT_WALKING,
+    SUB_SPORT_INDOOR_CYCLING,
     SUB_SPORT_INDOOR_ROWING,
     SUB_SPORT_ROAD,
     SUB_SPORT_VIRTUAL_ACTIVITY,
     CyclingLapSummary,
     CyclingRecordSample,
     CyclingSessionSummary,
+    WalkLapSummary,
     WalkRecordSample,
     WalkSessionSummary,
     compute_normalized_power,
@@ -893,6 +895,697 @@ def compute_cycling_kcal_per_s(
     return max(bmr_per_s, mech_kcal_s + bmr_per_s)
 
 
+# ---------------------------------------------------------------------------
+# Structured Cycling Workout Generator (Time + Intensity + Target Calories)
+# ---------------------------------------------------------------------------
+@dataclass
+class WorkoutStep:
+    name: str
+    kind: str  # "warmup" | "steady" | "work" | "recovery" | "cooldown"
+    duration_s: int
+    target_pct_ftp: float
+    target_watts: int
+    target_cadence_rpm: int
+    target_level: int
+    est_kcal: float = 0.0
+    target_split_500m_s: Optional[float] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        d: Dict[str, Any] = {
+            "name": self.name,
+            "kind": self.kind,
+            "duration_s": int(self.duration_s),
+            "target_pct_ftp": round(self.target_pct_ftp, 3),
+            "target_watts": int(self.target_watts),
+            "target_cadence_rpm": int(self.target_cadence_rpm),
+            "target_level": int(self.target_level),
+            "est_kcal": round(self.est_kcal, 1),
+        }
+        if self.target_split_500m_s is not None:
+            d["target_split_500m_s"] = round(self.target_split_500m_s, 1)
+        return d
+
+
+@dataclass
+class StructuredWorkout:
+    name: str
+    intensity: str  # "easy" | "moderate" | "hard" | "intervals"
+    duration_s: int
+    target_kcal: int
+    est_kcal: int
+    avg_target_watts: int
+    est_if: float
+    est_tss: float
+    note: str
+    steps: List[WorkoutStep] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "name": self.name,
+            "intensity": self.intensity,
+            "duration_s": int(self.duration_s),
+            "target_kcal": int(self.target_kcal),
+            "est_kcal": int(self.est_kcal),
+            "avg_target_watts": int(self.avg_target_watts),
+            "est_if": round(self.est_if, 2),
+            "est_tss": round(self.est_tss, 1),
+            "note": self.note,
+            "steps": [s.to_dict() for s in self.steps],
+        }
+
+    def step_at(self, elapsed_s: float) -> Tuple[int, WorkoutStep, float, float]:
+        """Returns (step_idx, step, step_elapsed_s, step_remaining_s)."""
+        if not self.steps:
+            fallback = WorkoutStep("Free Ride", "steady", 60, 0.70, 160, 85, 18, 0.0)
+            return 0, fallback, 0.0, 60.0
+        acc = 0.0
+        for i, st in enumerate(self.steps):
+            end = acc + st.duration_s
+            if elapsed_s < end or i == len(self.steps) - 1:
+                step_el = max(0.0, min(float(st.duration_s), elapsed_s - acc))
+                step_rem = max(0.0, float(st.duration_s) - step_el)
+                return i, st, step_el, step_rem
+            acc = end
+        last = self.steps[-1]
+        return len(self.steps) - 1, last, float(last.duration_s), 0.0
+
+
+def _pct_ftp_to_level(
+    target_pct_ftp: float,
+    base_level: int = 18,
+    min_level: int = 1,
+    max_level: int = 32,
+) -> int:
+    # Anchored to the rider's calibrated flat cruising level (base_level ≈ 80% FTP)
+    raw = float(base_level) + (target_pct_ftp - 0.80) * 14.0
+    return max(int(min_level), min(int(max_level), int(round(raw))))
+
+
+def _intensity_profile_bike(intens: str) -> Tuple[float, float, float, float]:
+    """Returns (base, mid, high, peak) % FTP anchors for playful bike workout profiles."""
+    if intens == "easy":
+        return (0.55, 0.62, 0.68, 0.75)
+    if intens == "hard":
+        return (0.58, 0.78, 0.92, 1.04)
+    if intens == "intervals":
+        return (0.54, 0.76, 0.98, 1.15)
+    return (0.56, 0.70, 0.82, 0.92)
+
+
+def _intensity_profile_row(intens: str) -> Tuple[float, float, float, float]:
+    """Returns (base, mid, high, peak) effort anchors for playful rowing workout profiles."""
+    if intens == "easy":
+        return (0.62, 0.70, 0.78, 0.86)
+    if intens == "hard":
+        return (0.64, 0.88, 1.10, 1.24)
+    if intens == "intervals":
+        return (0.60, 0.86, 1.16, 1.38)
+    return (0.64, 0.80, 0.96, 1.10)
+
+
+def _build_playful_bike_steps(
+    style: str,
+    intens: str,
+    warmup_s: int,
+    cooldown_s: int,
+    main_s: int,
+) -> Tuple[str, List[Tuple[str, str, float, float, int]]]:
+    base, mid, high, peak = _intensity_profile_bike(intens)
+    raw: List[Tuple[str, str, float, float, int]] = []
+    half = warmup_s // 2
+    raw.append(("Warm-Up 1", "warmup", float(half), 0.52, 84))
+    raw.append(("Warm-Up 2", "warmup", float(warmup_s - half), 0.66, 90))
+
+    if style == "pyramid":
+        label = "Pyramid Ride"
+        if main_s >= 900:
+            shape = [
+                ("Step 1 Up", "steady", 1.0, base, 84),
+                ("Step 2 Up", "work", 1.2, mid, 88),
+                ("Step 3 Up", "work", 1.4, high, 92),
+                ("Peak!", "work", 1.0, peak, 96),
+                ("Step 3 Down", "work", 1.4, high, 90),
+                ("Step 2 Down", "steady", 1.2, mid, 86),
+                ("Step 1 Down", "recovery", 1.0, base, 82),
+            ]
+        else:
+            shape = [
+                ("Climb 1", "steady", 1.0, mid, 86),
+                ("Climb 2", "work", 1.2, high, 91),
+                ("Peak!", "work", 1.1, peak, 96),
+                ("Descend 2", "work", 1.2, high, 89),
+                ("Descend 1", "recovery", 1.0, mid, 83),
+            ]
+        w_sum = sum(x[2] for x in shape)
+        for nm, kind, w, pct, cad in shape:
+            raw.append((nm, kind, main_s * (w / w_sum), pct, cad))
+    elif style == "ramps":
+        label = "Rolling Ramps"
+        n_ramps = 3 if main_s >= 1500 else 2
+        ramp_s = main_s / n_ramps
+        for r in range(n_ramps):
+            tag = f"{r + 1}/{n_ramps}"
+            raw.append((f"Ramp {tag} · Base", "steady", ramp_s * 0.24, base, 82))
+            raw.append((f"Ramp {tag} · Build", "work", ramp_s * 0.24, mid, 87))
+            raw.append((f"Ramp {tag} · Push", "work", ramp_s * 0.20, high, 92))
+            raw.append((f"Ramp {tag} · Summit", "work", ramp_s * 0.14, peak, 96))
+            raw.append((f"Float {tag}", "recovery", ramp_s * 0.18, max(0.48, base - 0.04), 78))
+    elif style == "surges":
+        label = "Rolling Surges"
+        pattern = [
+            ("Cruise Wave", "steady", 2.0, mid, 86),
+            ("Quick Kick", "work", 0.65, peak, 98),
+            ("Float", "recovery", 0.9, base, 80),
+            ("Long Surge", "work", 1.35, high, 92),
+            ("Easy Spin", "recovery", 0.85, base, 79),
+            ("Punch!", "work", 0.5, min(1.20, peak + 0.04), 100),
+            ("Cruise Home", "steady", 1.5, mid, 85),
+        ]
+        rounds = 2 if main_s >= 1800 else 1
+        total_w = sum(x[2] for x in pattern) * rounds
+        for rd in range(rounds):
+            suf = f" {rd + 1}" if rounds > 1 else ""
+            for nm, kind, w, pct, cad in pattern:
+                raw.append((f"{nm}{suf}", kind, main_s * (w / total_w), pct, cad))
+    else:  # "mixed"
+        label = "Playful Mix"
+        blocks = [
+            ("Steady Opener", "steady", 1.6, mid, 85),
+            ("Climb 1/3", "steady", 0.9, base + (mid - base) * 0.5, 83),
+            ("Climb 2/3", "work", 0.9, high, 89),
+            ("Summit!", "work", 0.7, peak, 95),
+            ("Breathe", "recovery", 0.85, base - 0.04, 78),
+            ("Surge 1", "work", 0.55, min(1.18, peak + 0.02), 98),
+            ("Float", "recovery", 0.55, base, 80),
+            ("Surge 2", "work", 0.75, high, 94),
+            ("Mini-Peak", "work", 0.55, peak, 97),
+            ("Tempo Flush", "steady", 1.35, mid, 86),
+        ]
+        total_w = sum(x[2] for x in blocks)
+        for nm, kind, w, pct, cad in blocks:
+            raw.append((nm, kind, main_s * (w / total_w), pct, cad))
+
+    raw.append(("Cool-Down", "cooldown", float(cooldown_s), 0.48, 76))
+    return label, raw
+
+
+def _build_playful_row_steps(
+    style: str,
+    intens: str,
+    warmup_s: int,
+    cooldown_s: int,
+    main_s: int,
+) -> Tuple[str, List[Tuple[str, str, float, float, int]]]:
+    base, mid, high, peak = _intensity_profile_row(intens)
+    raw: List[Tuple[str, str, float, float, int]] = []
+    raw.append(("Warm-Up", "warmup", float(warmup_s), 0.65, 20))
+
+    if style == "pyramid":
+        label = "Pyramid Row"
+        if main_s >= 780:
+            shape = [
+                ("Step 1 Up", "steady", 1.0, base, 20),
+                ("Step 2 Up", "work", 1.2, mid, 23),
+                ("Step 3 Up", "work", 1.4, high, 26),
+                ("Peak!", "work", 1.0, peak, 29),
+                ("Step 3 Down", "work", 1.4, high, 25),
+                ("Step 2 Down", "steady", 1.2, mid, 22),
+                ("Step 1 Down", "recovery", 1.0, base, 19),
+            ]
+        else:
+            shape = [
+                ("Build 1", "steady", 1.0, mid, 22),
+                ("Build 2", "work", 1.25, high, 25),
+                ("Peak!", "work", 1.0, peak, 29),
+                ("Ease 2", "work", 1.25, high, 24),
+                ("Ease 1", "recovery", 1.0, base, 19),
+            ]
+        w_sum = sum(x[2] for x in shape)
+        for nm, kind, w, eff, spm in shape:
+            raw.append((nm, kind, main_s * (w / w_sum), eff, spm))
+    elif style == "ramps":
+        label = "Ladder Row"
+        n_ramps = 3 if main_s >= 1200 else 2
+        ramp_s = main_s / n_ramps
+        for r in range(n_ramps):
+            tag = f"{r + 1}/{n_ramps}"
+            raw.append((f"Ladder {tag} · Base", "steady", ramp_s * 0.24, base, 20))
+            raw.append((f"Ladder {tag} · Drive", "work", ramp_s * 0.24, mid, 23))
+            raw.append((f"Ladder {tag} · Hard", "work", ramp_s * 0.20, high, 26))
+            raw.append((f"Ladder {tag} · Top", "work", ramp_s * 0.14, peak, 29))
+            raw.append((f"Paddle {tag}", "recovery", ramp_s * 0.18, max(0.54, base - 0.06), 18))
+    elif style == "surges":
+        label = "Power Play Row"
+        pattern = [
+            ("Cruise Row", "steady", 1.8, mid, 22),
+            ("Power 10s", "work", 0.6, peak, 30),
+            ("Loose Paddle", "recovery", 0.85, base, 18),
+            ("Long Drive", "work", 1.3, high, 26),
+            ("Easy Glide", "recovery", 0.8, base, 19),
+            ("Fast Burst", "work", 0.5, min(1.45, peak + 0.05), 31),
+            ("Smooth Finish", "steady", 1.4, mid, 22),
+        ]
+        rounds = 2 if main_s >= 1320 else 1
+        total_w = sum(x[2] for x in pattern) * rounds
+        for rd in range(rounds):
+            suf = f" {rd + 1}" if rounds > 1 else ""
+            for nm, kind, w, eff, spm in pattern:
+                raw.append((f"{nm}{suf}", kind, main_s * (w / total_w), eff, spm))
+    else:  # "mixed"
+        label = "Playful Mix Row"
+        blocks = [
+            ("Rhythm Opener", "steady", 1.5, mid, 21),
+            ("Ladder 1/3", "steady", 0.85, base, 20),
+            ("Ladder 2/3", "work", 0.85, high, 25),
+            ("Peak Pull!", "work", 0.7, peak, 29),
+            ("Catch Breath", "recovery", 0.85, max(0.54, base - 0.05), 18),
+            ("Sprint Burst", "work", 0.55, min(1.45, peak + 0.04), 30),
+            ("Easy Paddle", "recovery", 0.6, base, 19),
+            ("Negative Split", "work", 1.1, high, 26),
+            ("Final Cruise", "steady", 1.2, mid, 22),
+        ]
+        total_w = sum(x[2] for x in blocks)
+        for nm, kind, w, eff, spm in blocks:
+            raw.append((nm, kind, main_s * (w / total_w), eff, spm))
+
+    raw.append(("Cool-Down", "cooldown", float(cooldown_s), 0.55, 18))
+    return label, raw
+
+
+def generate_structured_workout(
+    duration_min: int,
+    intensity: str,
+    target_kcal: Optional[int],
+    settings: Dict[str, Any],
+    style: str = "classic",
+) -> StructuredWorkout:
+    dur_min = max(10, min(180, int(round(duration_min))))
+    total_s = dur_min * 60
+    intens = str(intensity or "moderate").lower()
+    if intens not in ("easy", "moderate", "hard", "intervals"):
+        intens = "moderate"
+    st_mode = str(style or "classic").lower()
+    if st_mode not in ("classic", "pyramid", "ramps", "surges", "mixed"):
+        st_mode = "classic"
+
+    ftp = max(50, int(settings.get("ftp_watts", 230)))
+    weight_kg = float(settings.get("weight_kg", 85.0))
+    height_cm = float(settings.get("height_cm", 188.0))
+    age = int(settings.get("age", 32))
+    sex = str(settings.get("sex", "male"))
+    base_lvl = int(settings.get("base_level", 18))
+    min_lvl = int(settings.get("min_level", 1))
+    max_lvl = int(settings.get("max_level", 32))
+
+    raw_steps: List[Tuple[str, str, float, float, int]] = []
+    warmup_s = max(180, min(600, int(round((total_s * 0.14) / 30.0) * 30)))
+    cooldown_s = max(120, min(480, int(round((total_s * 0.12) / 30.0) * 30)))
+    if warmup_s + cooldown_s >= total_s - 180:
+        warmup_s = int(round((total_s * 0.18) / 30.0) * 30)
+        cooldown_s = int(round((total_s * 0.15) / 30.0) * 30)
+    main_s = max(120, total_s - warmup_s - cooldown_s)
+
+    if st_mode != "classic":
+        label, raw_steps = _build_playful_bike_steps(st_mode, intens, warmup_s, cooldown_s, main_s)
+    elif intens == "easy":
+        label = "Easy Endurance"
+        half = warmup_s // 2
+        raw_steps.append(("Warm-Up 1", "warmup", float(half), 0.50, 82))
+        raw_steps.append(("Warm-Up 2", "warmup", float(warmup_s - half), 0.58, 86))
+        if main_s >= 1200:
+            n_blocks = max(2, min(4, main_s // 600))
+            b_len = main_s / n_blocks
+            for i in range(n_blocks):
+                pct = 0.64 if i % 2 == 0 else 0.68
+                cad = 84 if i % 2 == 0 else 90
+                raw_steps.append((f"Endurance {i + 1}/{n_blocks}", "steady", b_len, pct, cad))
+        else:
+            raw_steps.append(("Steady Z2 Spin", "steady", float(main_s), 0.65, 86))
+        raw_steps.append(("Cool-Down", "cooldown", float(cooldown_s), 0.48, 76))
+    elif intens == "moderate":
+        label = "Tempo Builder"
+        half = warmup_s // 2
+        raw_steps.append(("Warm-Up 1", "warmup", float(half), 0.55, 84))
+        raw_steps.append(("Warm-Up 2", "warmup", float(warmup_s - half), 0.66, 90))
+        reps = max(2, min(5, int(round(main_s / 540.0))))
+        work_share = 0.72
+        unit_s = main_s / reps
+        rec_s = max(60.0, round((unit_s * (1.0 - work_share)) / 15.0) * 15.0)
+        work_s = max(120.0, unit_s - rec_s)
+        for i in range(reps):
+            raw_steps.append((f"Tempo {i + 1}/{reps}", "work", work_s, 0.84, 88))
+            if i < reps - 1:
+                raw_steps.append((f"Easy Spin {i + 1}/{reps - 1}", "recovery", rec_s, 0.60, 82))
+            else:
+                raw_steps.append(("Final Cruise", "steady", rec_s, 0.66, 85))
+        raw_steps.append(("Cool-Down", "cooldown", float(cooldown_s), 0.50, 76))
+    elif intens == "hard":
+        label = "Sweet Spot & Threshold"
+        half = warmup_s // 2
+        raw_steps.append(("Warm-Up 1", "warmup", float(half), 0.55, 85))
+        raw_steps.append(("Warm-Up 2", "warmup", float(warmup_s - half), 0.70, 92))
+        reps = max(2, min(4, int(round(main_s / 600.0))))
+        unit_s = main_s / reps
+        rec_s = max(90.0, round((unit_s * 0.28) / 15.0) * 15.0)
+        work_s = max(180.0, unit_s - rec_s)
+        for i in range(reps):
+            pct = 0.94 if (i % 2 == 1 or reps <= 2) else 0.90
+            raw_steps.append((f"Threshold {i + 1}/{reps}", "work", work_s, pct, 90))
+            if i < reps - 1:
+                raw_steps.append((f"Recovery {i + 1}/{reps - 1}", "recovery", rec_s, 0.54, 78))
+            else:
+                raw_steps.append(("Steady Flush", "steady", rec_s, 0.60, 82))
+        raw_steps.append(("Cool-Down", "cooldown", float(cooldown_s), 0.48, 75))
+    else:
+        label = "VO2 Intervals"
+        w1 = int(warmup_s * 0.55)
+        w2 = max(60, warmup_s - w1)
+        raw_steps.append(("Warm-Up", "warmup", float(w1), 0.56, 85))
+        raw_steps.append(("Opener Spin", "warmup", float(w2), 0.78, 95))
+        if main_s >= 1500:
+            work_len, rec_len = 180.0, 180.0
+        elif main_s >= 900:
+            work_len, rec_len = 120.0, 120.0
+        else:
+            work_len, rec_len = 90.0, 90.0
+        reps = max(3, min(10, int(round(main_s / (work_len + rec_len)))))
+        pair_s = main_s / reps
+        w_s = pair_s * 0.5
+        r_s = pair_s - w_s
+        for i in range(reps):
+            raw_steps.append((f"Interval {i + 1}/{reps}", "work", w_s, 1.10, 96))
+            raw_steps.append((f"Recovery {i + 1}/{reps}", "recovery", r_s, 0.50, 76))
+        raw_steps.append(("Cool-Down", "cooldown", float(cooldown_s), 0.46, 74))
+
+    raw_sum = sum(r[2] for r in raw_steps)
+    durs: List[int] = [max(30, int(round((r[2] / raw_sum) * total_s))) for r in raw_steps]
+    diff_s = total_s - sum(durs)
+    if durs:
+        durs[-1] = max(30, durs[-1] + diff_s)
+        if sum(durs) != total_s:
+            longest_idx = max(range(len(durs)), key=lambda i: durs[i])
+            durs[longest_idx] = max(30, durs[longest_idx] + (total_s - sum(durs)))
+
+    def _eval_kcal(scale: float) -> Tuple[float, List[float], List[float]]:
+        tot_k = 0.0
+        pcts: List[float] = []
+        ks: List[float] = []
+        for idx, (_, kind, _, base_pct, _) in enumerate(raw_steps):
+            if kind in ("warmup", "cooldown"):
+                s_eff = 1.0 + (scale - 1.0) * 0.35
+                p = max(0.40, min(0.85, base_pct * s_eff))
+            elif kind == "recovery":
+                s_eff = 1.0 + (scale - 1.0) * 0.50
+                p = max(0.40, min(0.78, base_pct * s_eff))
+            else:
+                p = max(0.42, min(1.22, base_pct * scale))
+            watts = ftp * p
+            kcal_step = compute_cycling_kcal_per_s(watts, None, weight_kg, height_cm, age, sex) * durs[idx]
+            pcts.append(p)
+            ks.append(kcal_step)
+            tot_k += kcal_step
+        return tot_k, pcts, ks
+
+    base_kcal, scaled_pcts, step_kcals = _eval_kcal(1.0)
+    note = ""
+    desired_kcal = int(target_kcal) if (target_kcal is not None and int(target_kcal) > 0) else int(round(base_kcal))
+
+    if target_kcal is not None and int(target_kcal) > 0:
+        lo_k, _, _ = _eval_kcal(0.55)
+        hi_k, _, _ = _eval_kcal(1.30)
+        if desired_kcal > hi_k:
+            scale = 1.30
+            base_kcal, scaled_pcts, step_kcals = _eval_kcal(scale)
+            kcal_per_min = base_kcal / max(1.0, dur_min)
+            need_min = int(round(desired_kcal / max(1.0, kcal_per_min)))
+            note = f"Capped safely at max intensity (~{int(round(base_kcal))} kcal). Extend time to ~{need_min} min to hit {desired_kcal} kcal."
+        elif desired_kcal < lo_k:
+            scale = 0.55
+            base_kcal, scaled_pcts, step_kcals = _eval_kcal(scale)
+            note = f"Lowered to gentle recovery floor (~{int(round(base_kcal))} kcal)."
+        else:
+            lo_s, hi_s = 0.55, 1.30
+            for _ in range(20):
+                mid = 0.5 * (lo_s + hi_s)
+                k_mid, _, _ = _eval_kcal(mid)
+                if k_mid < desired_kcal:
+                    lo_s = mid
+                else:
+                    hi_s = mid
+            base_kcal, scaled_pcts, step_kcals = _eval_kcal(0.5 * (lo_s + hi_s))
+            note = f"Scaled routine to match ~{int(round(base_kcal))} kcal target."
+
+    steps: List[WorkoutStep] = []
+    pwr_sum = 0.0
+    pwr_1hz: List[int] = []
+    for idx, (s_name, kind, _, _, cad) in enumerate(raw_steps):
+        p = scaled_pcts[idx]
+        w = max(25, int(round(ftp * p)))
+        lvl = _pct_ftp_to_level(p, base_lvl, min_lvl, max_lvl)
+        steps.append(
+            WorkoutStep(
+                name=s_name,
+                kind=kind,
+                duration_s=durs[idx],
+                target_pct_ftp=p,
+                target_watts=w,
+                target_cadence_rpm=cad,
+                target_level=lvl,
+                est_kcal=step_kcals[idx],
+            )
+        )
+        pwr_sum += w * durs[idx]
+        pwr_1hz.extend([w] * durs[idx])
+
+    avg_w = int(round(pwr_sum / max(1, total_s)))
+    np_est = compute_normalized_power(pwr_1hz) or avg_w
+    est_if = np_est / max(1.0, float(ftp))
+    est_tss = (total_s * np_est * est_if) / (max(1.0, float(ftp)) * 36.0)
+    final_kcal = int(round(base_kcal))
+
+    return StructuredWorkout(
+        name=f"{label} {dur_min}m",
+        intensity=intens,
+        duration_s=total_s,
+        target_kcal=desired_kcal,
+        est_kcal=final_kcal,
+        avg_target_watts=avg_w,
+        est_if=est_if,
+        est_tss=est_tss,
+        note=note,
+        steps=steps,
+    )
+
+
+def _row_effort_to_level(
+    target_effort: float,
+    base_level: int = 1,
+    min_level: int = 1,
+    max_level: int = 15,
+) -> int:
+    # Anchored to the rower's baseline easy floor (base_level ≈ 0.62 effort) so
+    # steps visibly climb from base_level upward (e.g. L1 -> L3 -> L5 -> L7 -> L5 -> L3 -> L1).
+    raw = float(base_level) + (target_effort - 0.62) * 12.0
+    return max(int(min_level), min(int(max_level), int(round(raw))))
+
+
+def _row_watts_to_split_500m(watts: float) -> float:
+    w = max(25.0, float(watts))
+    v_mps = (w / 2.80) ** (1.0 / 3.0)
+    return 500.0 / v_mps
+
+
+def generate_rowing_workout(
+    duration_min: int,
+    intensity: str,
+    target_kcal: Optional[int],
+    settings: Dict[str, Any],
+    style: str = "classic",
+) -> StructuredWorkout:
+    dur_min = max(10, min(120, int(round(duration_min))))
+    total_s = dur_min * 60
+    intens = str(intensity or "moderate").lower()
+    if intens not in ("easy", "moderate", "hard", "intervals"):
+        intens = "moderate"
+    st_mode = str(style or "classic").lower()
+    if st_mode not in ("classic", "pyramid", "ramps", "surges", "mixed"):
+        st_mode = "classic"
+
+    weight_kg = float(settings.get("weight_kg", 85.0))
+    height_cm = float(settings.get("height_cm", 188.0))
+    age = int(settings.get("age", 32))
+    sex = str(settings.get("sex", "male"))
+    base_lvl = max(1, min(15, int(settings.get("row_base_level", 1))))
+    base_w = float(max(80, estimate_rowing_power_watts(None, 24.0, base_lvl, 15)))
+
+    raw_steps: List[Tuple[str, str, float, float, int]] = []
+    warmup_s = max(150, min(420, int(round((total_s * 0.14) / 30.0) * 30)))
+    cooldown_s = max(120, min(360, int(round((total_s * 0.12) / 30.0) * 30)))
+    if warmup_s + cooldown_s >= total_s - 180:
+        warmup_s = int(round((total_s * 0.18) / 30.0) * 30)
+        cooldown_s = int(round((total_s * 0.15) / 30.0) * 30)
+    main_s = max(120, total_s - warmup_s - cooldown_s)
+
+    if st_mode != "classic":
+        label, raw_steps = _build_playful_row_steps(st_mode, intens, warmup_s, cooldown_s, main_s)
+    elif intens == "easy":
+        label = "Easy Row"
+        raw_steps.append(("Warm-Up", "warmup", float(warmup_s), 0.65, 20))
+        if main_s >= 900:
+            n_blocks = max(2, min(4, main_s // 480))
+            b_len = main_s / n_blocks
+            for i in range(n_blocks):
+                eff = 0.74 if i % 2 == 0 else 0.80
+                spm = 20 if i % 2 == 0 else 22
+                raw_steps.append((f"Steady {i + 1}/{n_blocks}", "steady", b_len, eff, spm))
+        else:
+            raw_steps.append(("Steady Z2 Row", "steady", float(main_s), 0.76, 21))
+        raw_steps.append(("Cool-Down", "cooldown", float(cooldown_s), 0.55, 18))
+    elif intens == "moderate":
+        label = "Tempo Row"
+        raw_steps.append(("Warm-Up", "warmup", float(warmup_s), 0.68, 20))
+        reps = max(2, min(5, int(round(main_s / 420.0))))
+        unit_s = main_s / reps
+        rec_s = max(60.0, round((unit_s * 0.28) / 15.0) * 15.0)
+        work_s = max(120.0, unit_s - rec_s)
+        for i in range(reps):
+            raw_steps.append((f"Tempo {i + 1}/{reps}", "work", work_s, 0.98, 24))
+            if i < reps - 1:
+                raw_steps.append((f"Easy Paddle {i + 1}/{reps - 1}", "recovery", rec_s, 0.66, 19))
+            else:
+                raw_steps.append(("Cruise Finish", "steady", rec_s, 0.74, 21))
+        raw_steps.append(("Cool-Down", "cooldown", float(cooldown_s), 0.56, 18))
+    elif intens == "hard":
+        label = "Power Threshold Row"
+        raw_steps.append(("Warm-Up", "warmup", float(warmup_s), 0.70, 21))
+        reps = max(2, min(4, int(round(main_s / 480.0))))
+        unit_s = main_s / reps
+        rec_s = max(90.0, round((unit_s * 0.30) / 15.0) * 15.0)
+        work_s = max(150.0, unit_s - rec_s)
+        for i in range(reps):
+            eff = 1.18 if (i % 2 == 1 or reps <= 2) else 1.12
+            raw_steps.append((f"Power {i + 1}/{reps}", "work", work_s, eff, 26))
+            if i < reps - 1:
+                raw_steps.append((f"Recovery {i + 1}/{reps - 1}", "recovery", rec_s, 0.62, 18))
+            else:
+                raw_steps.append(("Steady Flush", "steady", rec_s, 0.70, 20))
+        raw_steps.append(("Cool-Down", "cooldown", float(cooldown_s), 0.55, 18))
+    else:
+        label = "Row Sprints"
+        w1 = int(warmup_s * 0.6)
+        w2 = max(60, warmup_s - w1)
+        raw_steps.append(("Warm-Up", "warmup", float(w1), 0.66, 20))
+        raw_steps.append(("Power Opener", "warmup", float(w2), 0.90, 25))
+        pair_target = 180.0 if main_s >= 900 else 120.0
+        reps = max(3, min(10, int(round(main_s / pair_target))))
+        pair_s = main_s / reps
+        w_s = pair_s * 0.45
+        r_s = pair_s - w_s
+        for i in range(reps):
+            raw_steps.append((f"Sprint {i + 1}/{reps}", "work", w_s, 1.32, 30))
+            raw_steps.append((f"Paddle {i + 1}/{reps}", "recovery", r_s, 0.58, 18))
+        raw_steps.append(("Cool-Down", "cooldown", float(cooldown_s), 0.54, 18))
+
+    raw_sum = sum(r[2] for r in raw_steps)
+    durs: List[int] = [max(30, int(round((r[2] / raw_sum) * total_s))) for r in raw_steps]
+    diff_s = total_s - sum(durs)
+    if durs:
+        durs[-1] = max(30, durs[-1] + diff_s)
+        if sum(durs) != total_s:
+            longest_idx = max(range(len(durs)), key=lambda i: durs[i])
+            durs[longest_idx] = max(30, durs[longest_idx] + (total_s - sum(durs)))
+
+    def _eval_row_kcal(scale: float) -> Tuple[float, List[float], List[float]]:
+        tot_k = 0.0
+        effs: List[float] = []
+        ks: List[float] = []
+        for idx, (_, kind, _, base_eff, spm) in enumerate(raw_steps):
+            if kind in ("warmup", "cooldown"):
+                s_eff = 1.0 + (scale - 1.0) * 0.35
+                p = max(0.45, min(0.95, base_eff * s_eff))
+            elif kind == "recovery":
+                s_eff = 1.0 + (scale - 1.0) * 0.45
+                p = max(0.45, min(0.85, base_eff * s_eff))
+            else:
+                p = max(0.50, min(1.55, base_eff * scale))
+            watts = max(30, int(round(base_w * p)))
+            k_step = estimate_rowing_kcal_per_s(watts, float(spm), weight_kg, None, height_cm, age, sex) * durs[idx]
+            effs.append(p)
+            ks.append(k_step)
+            tot_k += k_step
+        return tot_k, effs, ks
+
+    base_kcal, scaled_effs, step_kcals = _eval_row_kcal(1.0)
+    note = ""
+    desired_kcal = int(target_kcal) if (target_kcal is not None and int(target_kcal) > 0) else int(round(base_kcal))
+
+    if target_kcal is not None and int(target_kcal) > 0:
+        lo_k, _, _ = _eval_row_kcal(0.55)
+        hi_k, _, _ = _eval_row_kcal(1.45)
+        if desired_kcal > hi_k:
+            base_kcal, scaled_effs, step_kcals = _eval_row_kcal(1.45)
+            kcal_per_min = base_kcal / max(1.0, dur_min)
+            need_min = int(round(desired_kcal / max(1.0, kcal_per_min)))
+            note = f"Capped safely at max effort (~{int(round(base_kcal))} kcal). Extend time to ~{need_min} min to hit {desired_kcal} kcal."
+        elif desired_kcal < lo_k:
+            base_kcal, scaled_effs, step_kcals = _eval_row_kcal(0.55)
+            note = f"Lowered to gentle recovery floor (~{int(round(base_kcal))} kcal)."
+        else:
+            lo_s, hi_s = 0.55, 1.45
+            for _ in range(20):
+                mid = 0.5 * (lo_s + hi_s)
+                k_mid, _, _ = _eval_row_kcal(mid)
+                if k_mid < desired_kcal:
+                    lo_s = mid
+                else:
+                    hi_s = mid
+            base_kcal, scaled_effs, step_kcals = _eval_row_kcal(0.5 * (lo_s + hi_s))
+            note = f"Scaled routine to match ~{int(round(base_kcal))} kcal target."
+
+    steps: List[WorkoutStep] = []
+    pwr_sum = 0.0
+    pwr_1hz: List[int] = []
+    for idx, (s_name, kind, _, _, spm) in enumerate(raw_steps):
+        p = scaled_effs[idx]
+        w = max(30, int(round(base_w * p)))
+        lvl = _row_effort_to_level(p, base_lvl, 1, 15)
+        split_s = round(_row_watts_to_split_500m(w), 1)
+        steps.append(
+            WorkoutStep(
+                name=s_name,
+                kind=kind,
+                duration_s=durs[idx],
+                target_pct_ftp=p,
+                target_watts=w,
+                target_cadence_rpm=spm,
+                target_level=lvl,
+                est_kcal=step_kcals[idx],
+                target_split_500m_s=split_s,
+            )
+        )
+        pwr_sum += w * durs[idx]
+        pwr_1hz.extend([w] * durs[idx])
+
+    avg_w = int(round(pwr_sum / max(1, total_s)))
+    np_est = compute_normalized_power(pwr_1hz) or avg_w
+    est_if = np_est / max(1.0, base_w)
+    est_tss = (total_s * np_est * est_if) / (max(1.0, base_w) * 36.0)
+    final_kcal = int(round(base_kcal))
+
+    return StructuredWorkout(
+        name=f"{label} {dur_min}m",
+        intensity=intens,
+        duration_s=total_s,
+        target_kcal=desired_kcal,
+        est_kcal=final_kcal,
+        avg_target_watts=avg_w,
+        est_if=est_if,
+        est_tss=est_tss,
+        note=note,
+        steps=steps,
+    )
+
+
 def estimate_treadmill_watts(speed_kmh: float, incline_pct: float, weight_kg: float = 85.0) -> int:
     if speed_kmh < 0.3:
         return 0
@@ -1692,14 +2385,19 @@ class BikeHrBleManager:
             self._last_sent_level = -1
             self._last_sent_grade = -999.0
             self._last_write_ts = 0.0
-            # Request FTMS control (only in actively controlled modes; keep Row read-only)
-            if self.ftms_cp_path and self.ctrl.activity_mode in ("bike", "walk"):
+            # Request FTMS control (only in actively controlled modes; Row only when experimental toggle is enabled)
+            if self.ftms_cp_path and (
+                self.ctrl.activity_mode in ("bike", "walk")
+                or (self.ctrl.activity_mode == "row" and self.ctrl.settings.get("row_auto_resistance", False))
+            ):
                 self._write_ftms(bytes([0x00]))  # Request Control
                 GLib.timeout_add(300, lambda: (self._write_ftms(bytes([0x07])), False)[1])
             if self.prop_write_path:
                 self._send_domyos_init()
             if self.ctrl.activity_mode == "bike":
                 GLib.timeout_add(700, lambda: (self.ctrl._recompute_target_resistance(force_ble=True), False)[1])
+            elif self.ctrl.activity_mode == "row" and self.ctrl.settings.get("row_auto_resistance", False):
+                GLib.timeout_add(700, lambda: (self.ctrl._recompute_rower_resistance(force_ble=True), False)[1])
         except Exception as exc:
             self.ctrl.bike_status = f"GATT error: {str(exc)[:60]}"
         return False
@@ -1827,9 +2525,41 @@ class BikeHrBleManager:
         raw_inc = max(-32767, min(32766, int(round(incline_pct * 10.0))))
         GLib.idle_add(lambda: (self._write_ftms(bytes([0x00])), self._write_ftms(struct.pack("<Bh", 0x03, raw_inc)), False)[2])
 
-    def send_rower_level(self, level: int) -> None:
-        """Rower resistance is strictly read-only: intentionally a no-op."""
-        return
+    def request_rower_control(self) -> None:
+        if self.ctrl.activity_mode != "row" or not self.ctrl.settings.get("row_auto_resistance", False):
+            return
+        if not self.bike_gatt_ready or self.ctrl.simulation_mode or not self.mainloop:
+            return
+        self._last_sent_level = -1
+        if self.ftms_cp_path:
+            GLib.idle_add(lambda: (self._write_ftms(bytes([0x00])), self._write_ftms(bytes([0x07])), False)[2])
+
+    def send_rower_level(self, level: int, force: bool = False) -> bool:
+        """Experimental rower resistance control. Strictly no-op unless row_auto_resistance is enabled."""
+        if self.ctrl.activity_mode != "row" or not self.ctrl.settings.get("row_auto_resistance", False):
+            return False
+        if not self.bike_gatt_ready or self.ctrl.simulation_mode or not self.mainloop:
+            return False
+        clamped = max(1, min(self.ctrl.row_max_level, int(level)))
+        now = time.time()
+        if not force:
+            if (now - self._last_write_ts) < 4.0:
+                return False
+            if clamped == self._last_sent_level:
+                return False
+        self._last_write_ts = now
+        self._last_sent_level = clamped
+
+        def _do_send_row() -> bool:
+            if self.prop_write_path:
+                self._write_domyos_frame(build_domyos_23byte_ad_frame(clamped))
+            if self.ftms_cp_path:
+                raw_lvl = max(1, min(250, int(round(clamped * 10)))) if self.ctrl.bike_tel.res_is_tenths else clamped
+                self._write_ftms(struct.pack("<BB", 0x04, raw_lvl))
+            return False
+
+        GLib.idle_add(_do_send_row)
+        return True
 
     # --- Heart Rate Watch (0x180D) ---
     def connect_hr(self, device_path: str) -> None:
@@ -2196,8 +2926,9 @@ _SETTING_RULES = {
     "base_level": (int, 1, 32), "grade_sensitivity": (float, 0.0, 5.0),
     "min_level": (int, 1, 32), "max_level": (int, 1, 32), "auto_lap_km": (float, 0.0, 200.0),
     "auto_pause_delay_s": (int, 3, 60),
+    "row_base_level": (int, 1, 15),
 }
-_SETTING_BOOLS = ("auto_start", "auto_pause")
+_SETTING_BOOLS = ("auto_start", "auto_pause", "row_auto_resistance")
 _SETTING_ENUMS = {
     "sport_mode": ("virtual", "road"),
     "resistance_mode": ("level", "auto", "sim"),
@@ -2266,6 +2997,8 @@ class RideController:
             "grade_sensitivity": 1.0,  # resistance levels per 1% grade
             "min_level": 1,
             "max_level": 32,
+            "row_base_level": 1,
+            "row_auto_resistance": False,
             "auto_lap_km": 0.0,
             "auto_start": True,
             "auto_pause": True,
@@ -2296,6 +3029,11 @@ class RideController:
 
         # Hardware telemetry (shared BLE slot across Bike / Treadmill / Rower + Garmin Venu 4 HR)
         self.activity_mode: str = "bike"  # "bike" | "walk" | "row"
+        self.bike_submode: str = "route"  # "route" | "workout"
+        self.structured_workout: Optional[StructuredWorkout] = None
+        self._workout_step_idx: int = 0
+        self._workout_step_offset_s: float = 0.0
+        self._workout_completed: bool = False
         self.bike_tel = BikeTelemetry()
         self.walk_tel = TreadmillTelemetry()
         self.row_tel = RowerTelemetry()
@@ -2311,8 +3049,22 @@ class RideController:
         self.walk_cadence_spm: int = 0
         self.walk_samples: List[WalkRecordSample] = []
 
-        self.row_level: int = 8
+        self.row_level: int = 1
         self.row_max_level: int = 15
+        self.row_submode: str = "free"  # "free" | "workout"
+        self.row_structured_workout: Optional[StructuredWorkout] = None
+        self._row_wo_step_idx: int = 0
+        self._row_wo_step_offset_s: float = 0.0
+        self._row_wo_completed: bool = False
+        self.row_manual_offset: int = 0
+        self.row_target_level: int = 1
+        self.walk_laps: List[WalkLapSummary] = []
+        self._walk_lap_start_idx: int = 0
+        self._walk_lap_start_ts: float = 0.0
+        self._walk_lap_start_timer_s: float = 0.0
+        self._walk_lap_start_dist_m: float = 0.0
+        self._walk_lap_start_kcal: float = 0.0
+        self._walk_lap_start_strokes: float = 0.0
         self.row_spm: int = 0
         self.row_strokes_total: float = 0.0
         self.row_split_500m_s: Optional[float] = None
@@ -2860,9 +3612,17 @@ class RideController:
 
         if self.ride_state == "IDLE":
             if auto_start_on and is_active:
-                if self.activity_mode == "bike" and not self.route:
-                    self._active_since_ts = None
-                    return
+                if self.activity_mode == "bike":
+                    if self.bike_submode == "workout" and not self.structured_workout:
+                        self._active_since_ts = None
+                        return
+                    if self.bike_submode != "workout" and not self.route:
+                        self._active_since_ts = None
+                        return
+                elif self.activity_mode == "row":
+                    if self.row_submode == "workout" and not self.row_structured_workout:
+                        self._active_since_ts = None
+                        return
                 if self._active_since_ts is None:
                     self._active_since_ts = now
                 elif (now - self._active_since_ts) >= 0.8:
@@ -2917,14 +3677,22 @@ class RideController:
     def _build_session_summary(self, now: float) -> Tuple[CyclingSessionSummary, str]:
         prof = self.garmin.device_profile
         sub_sport = (
-            SUB_SPORT_ROAD
-            if self.settings.get("sport_mode") == "road"
-            else SUB_SPORT_VIRTUAL_ACTIVITY
+            SUB_SPORT_INDOOR_CYCLING
+            if self.bike_submode == "workout"
+            else (
+                SUB_SPORT_ROAD
+                if self.settings.get("sport_mode") == "road"
+                else SUB_SPORT_VIRTUAL_ACTIVITY
+            )
         )
         act_name = (
-            self.route.name
-            if self.route and self.route.name
-            else ("Road Ride" if sub_sport == SUB_SPORT_ROAD else "Virtual Ride")
+            self.structured_workout.name
+            if (self.bike_submode == "workout" and self.structured_workout)
+            else (
+                self.route.name
+                if self.route and self.route.name
+                else ("Road Ride" if sub_sport == SUB_SPORT_ROAD else "Virtual Ride")
+            )
         )
         summary = CyclingSessionSummary(
             start_unix_ts=self.session_start_ts or (now - max(1.0, self.session_timer_s)),
@@ -2956,7 +3724,11 @@ class RideController:
         if self.activity_mode == "row":
             sport = SPORT_ROWING
             sub_sport = SUB_SPORT_INDOOR_ROWING
-            act_name = "Indoor Rowing"
+            act_name = (
+                self.row_structured_workout.name
+                if (self.row_submode == "workout" and self.row_structured_workout)
+                else "Indoor Rowing"
+            )
             total_steps = int(round(self.row_strokes_total))
         else:
             sport = SPORT_RUNNING if self.walk_sport == "running" else SPORT_WALKING
@@ -2984,8 +3756,49 @@ class RideController:
             garmin_serial_number=prof.serial_number,
             garmin_software_version=prof.software_version,
             samples=list(self.walk_samples),
+            laps=list(self.walk_laps) if (self.activity_mode == "row" and self.row_submode == "workout") else [],
         )
         return summary, act_name
+
+    def _close_walk_lap(self, trigger: int = 2) -> None:
+        now = time.time()
+        seg = self.walk_samples[self._walk_lap_start_idx :]
+        timer_s = max(1.0, self.session_timer_s - self._walk_lap_start_timer_s)
+        elapsed_s = max(timer_s, now - (self._walk_lap_start_ts or self.session_start_ts or now))
+        dist_m = max(0.0, self.session_distance_m - self._walk_lap_start_dist_m)
+        kcal = max(0, int(round(self.session_calories_kcal - self._walk_lap_start_kcal)))
+        strokes = max(0, int(round(self.row_strokes_total - self._walk_lap_start_strokes)))
+        hrs = [s.heart_rate_bpm for s in seg if s.heart_rate_bpm is not None]
+        cads = [s.cadence_spm for s in seg if s.cadence_spm is not None and s.cadence_spm > 0]
+        pwrs = [s.power_watts for s in seg if s.power_watts is not None]
+        spds = [s.speed_kmh / 3.6 for s in seg]
+        avg_spd = dist_m / timer_s if timer_s > 0 else 0.0
+        self.walk_laps.append(
+            WalkLapSummary(
+                start_unix_ts=self._walk_lap_start_ts or self.session_start_ts or (now - timer_s),
+                end_unix_ts=now,
+                elapsed_s=elapsed_s,
+                timer_s=timer_s,
+                distance_m=dist_m,
+                calories_kcal=kcal,
+                total_strides=strokes,
+                avg_speed_mps=avg_spd,
+                max_speed_mps=max(spds) if spds else avg_spd,
+                avg_hr=int(round(sum(hrs) / len(hrs))) if hrs else None,
+                max_hr=max(hrs) if hrs else None,
+                avg_cadence=int(round(sum(cads) / len(cads))) if cads else None,
+                max_cadence=max(cads) if cads else None,
+                avg_power=int(round(sum(pwrs) / len(pwrs))) if pwrs else None,
+                max_power=max(pwrs) if pwrs else None,
+                lap_trigger=trigger,
+            )
+        )
+        self._walk_lap_start_idx = len(self.walk_samples)
+        self._walk_lap_start_ts = now
+        self._walk_lap_start_timer_s = self.session_timer_s
+        self._walk_lap_start_dist_m = self.session_distance_m
+        self._walk_lap_start_kcal = self.session_calories_kcal
+        self._walk_lap_start_strokes = self.row_strokes_total
 
     def _write_checkpoint_fit(self) -> None:
         """Atomically writes a valid .fit checkpoint so power loss never loses >60s of workout."""
@@ -3123,9 +3936,107 @@ class RideController:
 
     def set_row_level(self, delta: Optional[int] = None, level: Optional[int] = None) -> Dict[str, Any]:
         with self.lock:
+            if not self.settings.get("row_auto_resistance", False):
+                return {"ok": False, "error": "Enable experimental Rower Auto-Resistance in Setup first", "row_level": self.row_level}
+            if self.row_submode == "workout" and self.row_structured_workout:
+                if level is not None:
+                    wo_t = self.session_timer_s + self._row_wo_step_offset_s
+                    _, st_cur, _, _ = self.row_structured_workout.step_at(wo_t)
+                    self.row_manual_offset = max(-10, min(10, int(level) - st_cur.target_level))
+                else:
+                    self.row_manual_offset = max(-10, min(10, self.row_manual_offset + int(delta or 0)))
+                self._recompute_rower_resistance(force_ble=True)
+                self.last_event = f"Rower resistance offset: {self.row_manual_offset:+d} (Target Lvl {self.row_target_level})"
+                return {"ok": True, "row_level": self.row_target_level, "row_manual_offset": self.row_manual_offset}
             target = int(level) if level is not None else self.row_level + int(delta or 0)
             target = max(1, min(self.row_max_level, target))
-            return {"ok": False, "error": "Rower resistance is read-only (set it on the rower)", "row_level": self.row_level}
+            self.row_level = target
+            self.row_target_level = target
+            self.ble.send_rower_level(target, force=True)
+            self.last_event = f"Rower target resistance: Lvl {target}"
+            return {"ok": True, "row_level": target, "row_manual_offset": 0}
+
+    def set_row_submode(self, submode: str) -> Dict[str, Any]:
+        if submode not in ("free", "workout"):
+            return {"ok": False, "error": "Invalid row submode"}
+        with self.lock:
+            if self.ride_state in ("RIDING", "PAUSED"):
+                return {"ok": False, "error": "Stop the active workout before switching between Free Row and Workout"}
+            self.row_submode = submode
+            self._row_wo_step_idx = 0
+            self._row_wo_step_offset_s = 0.0
+            self._row_wo_completed = False
+            if submode == "workout":
+                if not self.row_structured_workout:
+                    self.row_structured_workout = generate_rowing_workout(25, "moderate", None, self.settings)
+                self._recompute_rower_resistance(force_ble=True)
+                self.last_event = f"Row workout ready: {self.row_structured_workout.name}"
+            else:
+                self.last_event = "Switched to Free Row mode"
+        return {
+            "ok": True,
+            "row_submode": self.row_submode,
+            "row_workout": self.row_structured_workout.to_dict() if self.row_structured_workout else None,
+        }
+
+    def generate_row_workout(
+        self,
+        duration_min: int = 25,
+        intensity: str = "moderate",
+        target_kcal: Optional[int] = None,
+        style: str = "classic",
+    ) -> Dict[str, Any]:
+        with self.lock:
+            if self.ride_state in ("RIDING", "PAUSED"):
+                return {"ok": False, "error": "Stop the active workout before generating a new routine"}
+            wo = generate_rowing_workout(duration_min, intensity, target_kcal, self.settings, style=style)
+            self.row_structured_workout = wo
+            self.row_submode = "workout"
+            self._row_wo_step_idx = 0
+            self._row_wo_step_offset_s = 0.0
+            self._row_wo_completed = False
+            self.row_manual_offset = 0
+            self._recompute_rower_resistance(force_ble=True)
+            self.last_event = f"Generated row routine: {wo.name} (~{wo.est_kcal} kcal)"
+            return {"ok": True, "row_workout": wo.to_dict(), "row_submode": self.row_submode}
+
+    def skip_row_workout_step(self) -> Dict[str, Any]:
+        with self.lock:
+            if (
+                self.activity_mode != "row"
+                or self.row_submode != "workout"
+                or not self.row_structured_workout
+                or self.ride_state not in ("RIDING", "PAUSED")
+            ):
+                return {"ok": False, "error": "No active rowing workout"}
+            wo = self.row_structured_workout
+            wo_t = self.session_timer_s + self._row_wo_step_offset_s
+            idx, _, _, rem = wo.step_at(wo_t)
+            if idx + 1 >= len(wo.steps):
+                self._row_wo_completed = True
+                self.last_event = "Rowing workout complete! Cool down or press Stop to save."
+                return {"ok": True, "completed": True}
+            self._row_wo_step_offset_s += rem + 0.05
+            self._row_wo_step_idx = idx + 1
+            if self.walk_samples:
+                self._close_walk_lap(trigger=2)
+            self._recompute_rower_resistance(force_ble=True)
+            nxt = wo.steps[idx + 1]
+            self.last_event = f"Next row block: {nxt.name} ({nxt.target_watts}W · {nxt.target_cadence_rpm} spm · Lvl {nxt.target_level})"
+            return {"ok": True, "step_idx": idx + 1, "step_name": nxt.name}
+
+    def _recompute_rower_resistance(self, force_ble: bool = False) -> None:
+        if self.activity_mode != "row":
+            return
+        if self.row_submode == "workout" and self.row_structured_workout:
+            wo_t = self.session_timer_s + self._row_wo_step_offset_s
+            _, st, _, _ = self.row_structured_workout.step_at(wo_t)
+            tgt = max(1, min(self.row_max_level, st.target_level + self.row_manual_offset))
+        else:
+            tgt = max(1, min(self.row_max_level, self.row_level))
+        self.row_target_level = tgt
+        if self.settings.get("row_auto_resistance", False) and (self.ride_state == "RIDING" or force_ble):
+            self.ble.send_rower_level(tgt, force=force_ble)
 
     def set_route(self, route: RouteModel) -> None:
         with self.lock:
@@ -3162,8 +4073,14 @@ class RideController:
         with self.lock:
             now = time.time()
             if self.ride_state in ("IDLE", "FINISHED"):
-                if self.activity_mode == "bike" and not self.route:
-                    return {"ok": False, "error": "Create, generate, or import a route first"}
+                if self.activity_mode == "bike":
+                    if self.bike_submode == "workout":
+                        if not self.structured_workout:
+                            return {"ok": False, "error": "Generate a structured workout first"}
+                    elif not self.route:
+                        return {"ok": False, "error": "Create, generate, or import a route first"}
+                elif self.activity_mode == "row" and self.row_submode == "workout" and not self.row_structured_workout:
+                    return {"ok": False, "error": "Generate a rowing workout first"}
                 self.session_start_ts = now
                 self.session_elapsed_s = 0.0
                 self.session_timer_s = 0.0
@@ -3177,6 +4094,13 @@ class RideController:
                 self.samples = []
                 self.walk_samples = []
                 self.laps = []
+                self.walk_laps = []
+                self._walk_lap_start_idx = 0
+                self._walk_lap_start_ts = now
+                self._walk_lap_start_timer_s = 0.0
+                self._walk_lap_start_dist_m = 0.0
+                self._walk_lap_start_kcal = 0.0
+                self._walk_lap_start_strokes = 0.0
                 self.pause_events = []
                 self._last_record_sec = -1
                 self._last_native_power_w = 0
@@ -3193,21 +4117,40 @@ class RideController:
                 self._inactive_since_ts = None
                 self._active_since_ts = None
 
-                if self.activity_mode == "bike" and self.route:
+                if self.activity_mode == "bike":
                     self.manual_offset = 0
-                    self.lat, self.lon, self.elev_m, self.bearing_deg, self.grade_pct = self.route.sample_at_distance(0.0)
-                    self._last_elev_m = self.elev_m
-                    self._lap_start_idx = 0
-                    self._lap_start_ts = now
-                    self._lap_start_timer_s = 0.0
-                    self._lap_start_dist_m = 0.0
-                    self._lap_start_kcal = 0.0
-                    self._lap_start_asc = 0.0
-                    self._lap_start_desc = 0.0
-                    self._lap_start_work_j = 0.0
-                    auto_km = float(self.settings.get("auto_lap_km", 0.0))
-                    self._next_auto_lap_m = auto_km * 1000.0 if auto_km > 0 else 1e12
-                    self.last_event = f"{'Auto-started' if auto else 'Ride started'}: {self.route.name}"
+                    self._workout_step_idx = 0
+                    self._workout_step_offset_s = 0.0
+                    self._workout_completed = False
+                    if self.bike_submode == "workout" and self.structured_workout:
+                        self.grade_pct = 0.0
+                        self.effective_grade_pct = 0.0
+                        _, st0, _, _ = self.structured_workout.step_at(0.0)
+                        self.target_level = st0.target_level
+                        self._lap_start_idx = 0
+                        self._lap_start_ts = now
+                        self._lap_start_timer_s = 0.0
+                        self._lap_start_dist_m = 0.0
+                        self._lap_start_kcal = 0.0
+                        self._lap_start_asc = 0.0
+                        self._lap_start_desc = 0.0
+                        self._lap_start_work_j = 0.0
+                        self._next_auto_lap_m = 1e12
+                        self.last_event = f"{'Auto-started' if auto else 'Workout started'}: {self.structured_workout.name}"
+                    elif self.route:
+                        self.lat, self.lon, self.elev_m, self.bearing_deg, self.grade_pct = self.route.sample_at_distance(0.0)
+                        self._last_elev_m = self.elev_m
+                        self._lap_start_idx = 0
+                        self._lap_start_ts = now
+                        self._lap_start_timer_s = 0.0
+                        self._lap_start_dist_m = 0.0
+                        self._lap_start_kcal = 0.0
+                        self._lap_start_asc = 0.0
+                        self._lap_start_desc = 0.0
+                        self._lap_start_work_j = 0.0
+                        auto_km = float(self.settings.get("auto_lap_km", 0.0))
+                        self._next_auto_lap_m = auto_km * 1000.0 if auto_km > 0 else 1e12
+                        self.last_event = f"{'Auto-started' if auto else 'Ride started'}: {self.route.name}"
                 elif self.activity_mode == "walk":
                     if auto and self.speed_kmh >= 0.4:
                         self.walk_target_speed_kmh = round(self.speed_kmh, 1)
@@ -3216,7 +4159,19 @@ class RideController:
                         self.ble.send_treadmill_speed(self.walk_target_speed_kmh)
                     self.last_event = f"{'Auto-started' if auto else 'Started'} Virtual {self.walk_sport.title()}"
                 else:
-                    self.last_event = "Auto-started Indoor Rowing" if auto else "Indoor Rowing started"
+                    self.row_manual_offset = 0
+                    self._row_wo_step_idx = 0
+                    self._row_wo_step_offset_s = 0.0
+                    self._row_wo_completed = False
+                    if self.row_submode == "workout" and self.row_structured_workout:
+                        _, st0, _, _ = self.row_structured_workout.step_at(0.0)
+                        self.row_target_level = st0.target_level
+                        if self.settings.get("row_auto_resistance", False):
+                            self.ble.request_rower_control()
+                            self.ble.send_rower_level(st0.target_level, force=True)
+                        self.last_event = f"{'Auto-started' if auto else 'Row workout started'}: {self.row_structured_workout.name}"
+                    else:
+                        self.last_event = "Auto-started Indoor Rowing" if auto else "Indoor Rowing started"
                 self.ride_state = "RIDING"
                 self._screen_inhibitor.set_active(True)
             elif self.ride_state == "PAUSED":
@@ -3308,6 +4263,13 @@ class RideController:
             self.auto_paused = False
             self._inactive_since_ts = None
             self._active_since_ts = None
+            self._workout_step_idx = 0
+            self._workout_step_offset_s = 0.0
+            self._workout_completed = False
+            self._row_wo_step_idx = 0
+            self._row_wo_step_offset_s = 0.0
+            self._row_wo_completed = False
+            self.row_manual_offset = 0
             self._screen_inhibitor.set_active(False)
 
             self.session_elapsed_s = 0.0
@@ -3322,6 +4284,7 @@ class RideController:
             self.samples = []
             self.walk_samples = []
             self.laps = []
+            self.walk_laps = []
             self.pause_events = []
             self._last_record_sec = -1
             self.walk_steps_total = 0.0
@@ -3352,6 +4315,8 @@ class RideController:
                 self.ble.send_treadmill_stop()
             if mode == "bike":
                 self._close_lap(trigger=7)
+            elif mode == "row" and self.row_submode == "workout":
+                self._close_walk_lap(trigger=7)
             self.ride_state = "FINISHED"
             self.auto_paused = False
             self._inactive_since_ts = None
@@ -3424,7 +4389,11 @@ class RideController:
             "uploaded": uploaded,
             "message": upload_msg,
             "samples": len(sample_list),
-            "laps": len(summary.laps) if mode == "bike" and getattr(summary, "laps", None) else 1,
+            "laps": (
+                len(summary.laps)
+                if getattr(summary, "laps", None)
+                else 1
+            ),
             "rider_profile": self.compute_rider_power_profile(force_refresh=(mode == "bike")),
             "summary": {
                 "activity_mode": mode,
@@ -3459,7 +4428,10 @@ class RideController:
             return {"ok": True, "manual_offset": self.manual_offset, "target_level": self.target_level}
 
     def update_settings(self, patch: Dict[str, Any]) -> Dict[str, Any]:
+        prev_row_auto = False
+        new_row_auto = False
         with self.lock:
+            prev_row_auto = bool(self.settings.get("row_auto_resistance", False))
             for k in (
                 "weight_kg",
                 "bike_weight_kg",
@@ -3475,6 +4447,8 @@ class RideController:
                 "grade_sensitivity",
                 "min_level",
                 "max_level",
+                "row_base_level",
+                "row_auto_resistance",
                 "auto_lap_km",
                 "auto_start",
                 "auto_pause",
@@ -3488,22 +4462,106 @@ class RideController:
                     ok, val = _validate_setting(k, patch[k])
                     if ok:
                         self.settings[k] = val
+            new_row_auto = bool(self.settings.get("row_auto_resistance", False))
             self._save_config()
-            self._recompute_target_resistance(force_ble=(self.activity_mode == "bike"))
-            return {"ok": True, "settings": self.settings}
+            if self.activity_mode == "bike":
+                self._recompute_target_resistance(force_ble=True)
+            elif self.activity_mode == "row" and new_row_auto:
+                self._recompute_rower_resistance(force_ble=True)
+        if self.activity_mode == "row" and new_row_auto and not prev_row_auto:
+            self.ble.request_rower_control()
+        return {"ok": True, "settings": self.settings}
+
+    def set_bike_submode(self, submode: str) -> Dict[str, Any]:
+        if submode not in ("route", "workout"):
+            return {"ok": False, "error": "Invalid bike submode"}
+        with self.lock:
+            if self.ride_state in ("RIDING", "PAUSED"):
+                return {"ok": False, "error": "Stop the active workout before switching between Route and Workout"}
+            self.bike_submode = submode
+            self._workout_step_idx = 0
+            self._workout_step_offset_s = 0.0
+            self._workout_completed = False
+            if submode == "workout":
+                self.grade_pct = 0.0
+                self.effective_grade_pct = 0.0
+                if not self.structured_workout:
+                    self.structured_workout = generate_structured_workout(40, "moderate", None, self.settings)
+                self._recompute_target_resistance(force_ble=True)
+                self.last_event = f"Workout ready: {self.structured_workout.name}"
+            else:
+                self._recompute_target_resistance(force_ble=True)
+                self.last_event = "Switched to Route mode"
+        return {
+            "ok": True,
+            "bike_submode": self.bike_submode,
+            "workout": self.structured_workout.to_dict() if self.structured_workout else None,
+        }
+
+    def generate_workout(
+        self,
+        duration_min: int = 40,
+        intensity: str = "moderate",
+        target_kcal: Optional[int] = None,
+        style: str = "classic",
+    ) -> Dict[str, Any]:
+        with self.lock:
+            if self.ride_state in ("RIDING", "PAUSED"):
+                return {"ok": False, "error": "Stop the active workout before generating a new routine"}
+            wo = generate_structured_workout(duration_min, intensity, target_kcal, self.settings, style=style)
+            self.structured_workout = wo
+            self.bike_submode = "workout"
+            self._workout_step_idx = 0
+            self._workout_step_offset_s = 0.0
+            self._workout_completed = False
+            self.manual_offset = 0
+            self.grade_pct = 0.0
+            self.effective_grade_pct = 0.0
+            self._recompute_target_resistance(force_ble=True)
+            self.last_event = f"Generated routine: {wo.name} (~{wo.est_kcal} kcal)"
+            return {"ok": True, "workout": wo.to_dict(), "bike_submode": self.bike_submode}
+
+    def skip_workout_step(self) -> Dict[str, Any]:
+        with self.lock:
+            if (
+                self.activity_mode != "bike"
+                or self.bike_submode != "workout"
+                or not self.structured_workout
+                or self.ride_state not in ("RIDING", "PAUSED")
+            ):
+                return {"ok": False, "error": "No active structured workout"}
+            wo = self.structured_workout
+            wo_t = self.session_timer_s + self._workout_step_offset_s
+            idx, _, _, _ = wo.step_at(wo_t)
+            if idx + 1 >= len(wo.steps):
+                self._workout_completed = True
+                self.last_event = "Workout complete! Cool down or press Stop to save."
+                return {"ok": True, "completed": True}
+            acc = sum(s.duration_s for s in wo.steps[: idx + 1])
+            self._workout_step_offset_s = float(acc) - self.session_timer_s
+            self._workout_step_idx = idx + 1
+            self._close_lap(trigger=0)
+            self._recompute_target_resistance(force_ble=True)
+            nxt = wo.steps[idx + 1]
+            self.last_event = f"Skipped to: {nxt.name} ({nxt.target_watts}W · Lvl {nxt.target_level})"
+            return {"ok": True, "step_idx": idx + 1, "step_name": nxt.name}
 
     def _recompute_target_resistance(self, force_ble: bool = False) -> None:
-        diff_scale = float(self.settings.get("difficulty_pct", 100)) / 100.0
-        self.effective_grade_pct = max(-15.0, min(20.0, self.grade_pct * diff_scale))
-
-        base_lvl = float(self.settings.get("base_level", 18))
-        sens = float(self.settings.get("grade_sensitivity", 1.0))
         min_lvl = int(self.settings.get("min_level", 1))
         max_lvl = int(self.settings.get("max_level", 32))
-        # Slightly gentler drop on descents (0.6x) so you don't spin out on steep hills
-        grade_for_lvl = self.effective_grade_pct * (0.6 if self.effective_grade_pct < 0 else 1.0)
-        desired_lvl = base_lvl + grade_for_lvl * sens + self.manual_offset
-        desired_clamped = max(float(min_lvl), min(float(max_lvl), desired_lvl))
+        if self.bike_submode == "workout" and self.structured_workout:
+            wo_t = self.session_timer_s + self._workout_step_offset_s
+            _, st, _, _ = self.structured_workout.step_at(wo_t)
+            self.effective_grade_pct = 0.0
+            desired_clamped = max(float(min_lvl), min(float(max_lvl), float(st.target_level + self.manual_offset)))
+        else:
+            diff_scale = float(self.settings.get("difficulty_pct", 100)) / 100.0
+            self.effective_grade_pct = max(-15.0, min(20.0, self.grade_pct * diff_scale))
+            base_lvl = float(self.settings.get("base_level", 18))
+            sens = float(self.settings.get("grade_sensitivity", 1.0))
+            grade_for_lvl = self.effective_grade_pct * (0.6 if self.effective_grade_pct < 0 else 1.0)
+            desired_lvl = base_lvl + grade_for_lvl * sens + self.manual_offset
+            desired_clamped = max(float(min_lvl), min(float(max_lvl), desired_lvl))
 
         live_ble = (
             self.activity_mode == "bike"
@@ -3653,8 +4711,15 @@ class RideController:
 
         if self.simulation_mode:
             if self.ride_state == "RIDING":
-                self.row_spm = int(round(24 + 2.0 * math.sin(sim_phase * 0.45)))
-                self.power_watts = estimate_rowing_power_watts(None, float(self.row_spm), self.row_level, self.row_max_level)
+                if self.row_submode == "workout" and self.row_structured_workout:
+                    wo_t = self.session_timer_s + self._row_wo_step_offset_s
+                    _, st_sim, _, _ = self.row_structured_workout.step_at(wo_t)
+                    self.row_spm = max(12, int(round(st_sim.target_cadence_rpm + math.sin(sim_phase * 0.4))))
+                    self.power_watts = max(25, int(round(st_sim.target_watts + 4.0 * math.sin(sim_phase * 0.5))))
+                    self.row_level = max(1, min(self.row_max_level, st_sim.target_level + self.row_manual_offset))
+                else:
+                    self.row_spm = int(round(24 + 2.0 * math.sin(sim_phase * 0.45)))
+                    self.power_watts = estimate_rowing_power_watts(None, float(self.row_spm), self.row_level, self.row_max_level)
                 v_mps = (self.power_watts / 2.80) ** (1.0 / 3.0) if self.power_watts > 1 else 0.0
                 self.row_split_500m_s = (500.0 / v_mps) if v_mps > 0.2 else None
                 self.speed_kmh = v_mps * 3.6
@@ -3728,6 +4793,19 @@ class RideController:
             if self.row_split_500m_s and 50.0 <= self.row_split_500m_s <= 400.0:
                 if self.row_best_split_500m_s is None or self.row_split_500m_s < self.row_best_split_500m_s:
                     self.row_best_split_500m_s = self.row_split_500m_s
+            if self.row_submode == "workout" and self.row_structured_workout:
+                wo = self.row_structured_workout
+                wo_t = self.session_timer_s + self._row_wo_step_offset_s
+                s_idx, st_cur, _, _ = wo.step_at(wo_t)
+                if s_idx > self._row_wo_step_idx:
+                    self._row_wo_step_idx = s_idx
+                    self._close_walk_lap(trigger=2)
+                    self._recompute_rower_resistance(force_ble=True)
+                    self.last_event = f"Next row block: {st_cur.name} ({st_cur.target_watts}W · {st_cur.target_cadence_rpm} spm · Lvl {st_cur.target_level})"
+                if wo_t >= wo.duration_s and not self._row_wo_completed:
+                    self._row_wo_completed = True
+                    self._close_walk_lap(trigger=2)
+                    self.last_event = "Rowing workout complete! Cool down or press Stop to save."
             self.session_calories_kcal += (
                 estimate_rowing_kcal_per_s(
                     self.power_watts,
@@ -3794,14 +4872,23 @@ class RideController:
                     # 1. Read telemetry (Simulation vs Real BLE)
                     if self.simulation_mode:
                         if self.ride_state == "RIDING":
-                            # Simulated rider pushes harder on climbs, spins faster on flats
-                            climb_boost = max(0.0, self.grade_pct) * 9.0
-                            self.power_watts = int(
-                                max(85, min(360, 195 + climb_boost + 14.0 * math.sin(sim_phase * 0.4)))
-                            )
-                            self.cadence_rpm = int(
-                                max(62, min(102, 86 - max(0.0, self.grade_pct) * 1.6 + 3.0 * math.cos(sim_phase * 0.7)))
-                            )
+                            if self.bike_submode == "workout" and self.structured_workout:
+                                wo_t = self.session_timer_s + self._workout_step_offset_s
+                                _, st_sim, _, _ = self.structured_workout.step_at(wo_t)
+                                self.power_watts = int(
+                                    max(40, min(500, st_sim.target_watts + 6.0 * math.sin(sim_phase * 0.6)))
+                                )
+                                self.cadence_rpm = int(
+                                    max(60, min(110, st_sim.target_cadence_rpm + 2.0 * math.cos(sim_phase * 0.7)))
+                                )
+                            else:
+                                climb_boost = max(0.0, self.grade_pct) * 9.0
+                                self.power_watts = int(
+                                    max(85, min(360, 195 + climb_boost + 14.0 * math.sin(sim_phase * 0.4)))
+                                )
+                                self.cadence_rpm = int(
+                                    max(62, min(102, 86 - max(0.0, self.grade_pct) * 1.6 + 3.0 * math.cos(sim_phase * 0.7)))
+                                )
                             target_hr = 128 + (self.power_watts - 140) * 0.24
                             prev_hr = self.hr_bpm if self.hr_bpm is not None else 120
                             self.hr_bpm = int(round(prev_hr + (target_hr - prev_hr) * 0.06))
@@ -3900,8 +4987,22 @@ class RideController:
                             * dt
                         )
 
-                        # Advance along route: closed loops wrap around; open P2P routes bounce smoothly
-                        if self.route and self.route.total_distance_m > 1.0:
+                        # Structured workout progression & automatic block laps vs route GPS tracking
+                        if self.bike_submode == "workout" and self.structured_workout:
+                            wo = self.structured_workout
+                            wo_t = self.session_timer_s + self._workout_step_offset_s
+                            s_idx, st_cur, _, _ = wo.step_at(wo_t)
+                            if s_idx > self._workout_step_idx:
+                                self._workout_step_idx = s_idx
+                                self._close_lap(trigger=2)
+                                self._recompute_target_resistance(force_ble=True)
+                                self.last_event = f"Next block: {st_cur.name} ({st_cur.target_watts}W · Lvl {st_cur.target_level})"
+                            if wo_t >= wo.duration_s and not self._workout_completed:
+                                self._workout_completed = True
+                                self._close_lap(trigger=2)
+                                self.last_event = "Structured workout complete! Cool down or press Stop to save."
+                            self.grade_pct = 0.0
+                        elif self.route and self.route.total_distance_m > 1.0:
                             tot_d = self.route.total_distance_m
                             p0, p1 = self.route.points[0], self.route.points[-1]
                             is_loop = haversine_m(p0.lat, p0.lon, p1.lat, p1.lon) <= 250.0
@@ -3932,7 +5033,7 @@ class RideController:
                                 lat, lon, elev, brg, grd
                             )
                         de = self.elev_m - self._last_elev_m
-                        if abs(de) < 50.0:  # ignore wrap-around jump
+                        if self.bike_submode != "workout" and abs(de) < 50.0:  # ignore wrap-around jump
                             if de > 0:
                                 self.session_ascent_m += de
                             else:
@@ -3957,10 +5058,10 @@ class RideController:
                                     elapsed_s=self.session_timer_s,
                                     speed_kmh=self.speed_kmh,
                                     distance_m=self.session_distance_m,
-                                    latitude_deg=self.lat,
-                                    longitude_deg=self.lon,
-                                    altitude_m=self.elev_m,
-                                    grade_pct=self.grade_pct,
+                                    latitude_deg=None if self.bike_submode == "workout" else self.lat,
+                                    longitude_deg=None if self.bike_submode == "workout" else self.lon,
+                                    altitude_m=80.0 if self.bike_submode == "workout" else self.elev_m,
+                                    grade_pct=0.0 if self.bike_submode == "workout" else self.grade_pct,
                                     heart_rate_bpm=self.hr_bpm,
                                     cadence_rpm=self.cadence_rpm if (self.bike_connected or self.simulation_mode) else None,
                                     power_watts=self.power_watts,
@@ -4005,8 +5106,76 @@ class RideController:
         unsynced_count = sum(
             1 for v in self._sync_manifest.values() if isinstance(v, dict) and not v.get("synced")
         )
+        wo_info = None
+        if self.bike_submode == "workout" and self.structured_workout:
+            wo = self.structured_workout
+            wo_t = self.session_timer_s + self._workout_step_offset_s
+            s_idx, st_cur, st_el, st_rem = wo.step_at(wo_t)
+            nxt = wo.steps[s_idx + 1] if (s_idx + 1) < len(wo.steps) else None
+            wo_info = {
+                "name": wo.name,
+                "intensity": wo.intensity,
+                "duration_s": wo.duration_s,
+                "elapsed_s": round(min(float(wo.duration_s), wo_t), 1),
+                "remaining_s": round(max(0.0, float(wo.duration_s) - wo_t), 1),
+                "completed": self._workout_completed,
+                "target_kcal": wo.target_kcal,
+                "est_kcal": wo.est_kcal,
+                "step_idx": s_idx,
+                "step_count": len(wo.steps),
+                "step_name": st_cur.name,
+                "step_kind": st_cur.kind,
+                "step_duration_s": st_cur.duration_s,
+                "step_elapsed_s": round(st_el, 1),
+                "step_remaining_s": round(st_rem, 1),
+                "target_watts": st_cur.target_watts,
+                "target_pct_ftp": round(st_cur.target_pct_ftp, 3),
+                "target_cadence_rpm": st_cur.target_cadence_rpm,
+                "target_level": max(int(self.settings.get("min_level", 1)), min(int(self.settings.get("max_level", 32)), st_cur.target_level + self.manual_offset)),
+                "next_name": nxt.name if nxt else "Finish",
+                "next_watts": nxt.target_watts if nxt else 0,
+                "next_duration_s": nxt.duration_s if nxt else 0,
+            }
+        row_wo_info = None
+        if self.row_submode == "workout" and self.row_structured_workout:
+            rwo = self.row_structured_workout
+            rwo_t = self.session_timer_s + self._row_wo_step_offset_s
+            rs_idx, rst_cur, rst_el, rst_rem = rwo.step_at(rwo_t)
+            rnxt = rwo.steps[rs_idx + 1] if (rs_idx + 1) < len(rwo.steps) else None
+            row_wo_info = {
+                "name": rwo.name,
+                "intensity": rwo.intensity,
+                "duration_s": rwo.duration_s,
+                "elapsed_s": round(min(float(rwo.duration_s), rwo_t), 1),
+                "remaining_s": round(max(0.0, float(rwo.duration_s) - rwo_t), 1),
+                "completed": self._row_wo_completed,
+                "target_kcal": rwo.target_kcal,
+                "est_kcal": rwo.est_kcal,
+                "step_idx": rs_idx,
+                "step_count": len(rwo.steps),
+                "step_name": rst_cur.name,
+                "step_kind": rst_cur.kind,
+                "step_duration_s": rst_cur.duration_s,
+                "step_elapsed_s": round(rst_el, 1),
+                "step_remaining_s": round(rst_rem, 1),
+                "target_watts": rst_cur.target_watts,
+                "target_pct_ftp": round(rst_cur.target_pct_ftp, 3),
+                "target_cadence_rpm": rst_cur.target_cadence_rpm,
+                "target_split_500m_s": round(rst_cur.target_split_500m_s or _row_watts_to_split_500m(rst_cur.target_watts), 1),
+                "target_level": max(1, min(self.row_max_level, rst_cur.target_level + self.row_manual_offset)),
+                "next_name": rnxt.name if rnxt else "Finish",
+                "next_watts": rnxt.target_watts if rnxt else 0,
+                "next_duration_s": rnxt.duration_s if rnxt else 0,
+            }
         return {
             "activity_mode": self.activity_mode,
+            "bike_submode": self.bike_submode,
+            "workout_state": wo_info,
+            "row_submode": self.row_submode,
+            "row_workout_state": row_wo_info,
+            "row_auto_resistance": bool(self.settings.get("row_auto_resistance", False)),
+            "row_manual_offset": int(self.row_manual_offset),
+            "row_target_level": int(self.row_target_level),
             "ride_state": self.ride_state,
             "auto_paused": self.auto_paused,
             "wake_lock_inhibited": self._screen_inhibitor.is_inhibited,
@@ -4179,6 +5348,10 @@ def make_handler(controller: RideController):
                         "debug_mode": controller.debug_mode,
                         "telemetry": controller.get_telemetry_snapshot(),
                         "route": controller.route.to_client_dict() if controller.route else None,
+                        "bike_submode": controller.bike_submode,
+                        "workout": controller.structured_workout.to_dict() if controller.structured_workout else None,
+                        "row_submode": controller.row_submode,
+                        "row_workout": controller.row_structured_workout.to_dict() if controller.row_structured_workout else None,
                         "settings": controller.settings,
                         "chart_history": list(controller._chart_history),
                         "rider_profile": rider_prof,
@@ -4434,6 +5607,27 @@ def make_handler(controller: RideController):
                     self._send_json(controller.set_activity_mode(str(body.get("mode") or "")))
                     return
 
+                if path == "/api/bike/submode":
+                    self._send_json(controller.set_bike_submode(str(body.get("submode") or "route")))
+                    return
+
+                if path == "/api/workout/generate":
+                    raw_kcal = body.get("target_kcal")
+                    t_kcal = int(raw_kcal) if raw_kcal not in (None, "", 0, "0") else None
+                    self._send_json(
+                        controller.generate_workout(
+                            duration_min=int(body.get("duration_min") or 40),
+                            intensity=str(body.get("intensity") or "moderate"),
+                            target_kcal=t_kcal,
+                            style=str(body.get("style") or "classic"),
+                        )
+                    )
+                    return
+
+                if path == "/api/workout/skip":
+                    self._send_json(controller.skip_workout_step())
+                    return
+
                 if path == "/api/walk/speed":
                     self._send_json(
                         controller.set_walk_speed(
@@ -4458,6 +5652,27 @@ def make_handler(controller: RideController):
                     self._send_json(
                         controller.set_row_level(delta=body.get("delta"), level=body.get("level"))
                     )
+                    return
+
+                if path == "/api/row/submode":
+                    self._send_json(controller.set_row_submode(str(body.get("submode") or "free")))
+                    return
+
+                if path == "/api/row/workout/generate":
+                    raw_kcal = body.get("target_kcal")
+                    t_kcal = int(raw_kcal) if raw_kcal not in (None, "", 0, "0") else None
+                    self._send_json(
+                        controller.generate_row_workout(
+                            duration_min=int(body.get("duration_min") or 25),
+                            intensity=str(body.get("intensity") or "moderate"),
+                            target_kcal=t_kcal,
+                            style=str(body.get("style") or "classic"),
+                        )
+                    )
+                    return
+
+                if path == "/api/row/workout/skip":
+                    self._send_json(controller.skip_row_workout_step())
                     return
 
                 if path == "/api/ride/start":

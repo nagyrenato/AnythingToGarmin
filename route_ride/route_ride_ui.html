@@ -455,8 +455,9 @@
     <button class="tab" id="tabHistory" onclick="switchTab('history')">History<span class="tab-badge" id="histBadge" style="display:none;">0</span></button>
   </div>
 
-  <!-- Route Builder Tab -->
+  <!-- Route / Workout Builder Tab -->
   <div class="drawer-body" id="panelRoute">
+    <div id="bikeBuilderWrap">
     <div class="section">
       <span class="section-title">Search Location</span>
       <div class="row">
@@ -467,10 +468,11 @@
     </div>
 
     <div class="section">
-      <span class="section-title">Route Mode</span>
+      <span class="section-title">Bike Mode</span>
       <div class="row">
         <button class="btn sm primary" id="modeP2PBtn" onclick="setBuildMode('p2p')">A → B Points</button>
         <button class="btn sm" id="modeDistBtn" onclick="setBuildMode('distance')">By Distance</button>
+        <button class="btn sm" id="modeWorkoutBtn" onclick="setBuildMode('workout')">Workout</button>
       </div>
     </div>
 
@@ -506,7 +508,47 @@
       </div>
     </div>
 
-    <div class="section">
+    <!-- Mode C: Structured Cycling Workout -->
+    <div class="section" id="boxWorkout" style="display:none;">
+      <p class="hint">Set time, intensity, and optional target calories to generate a structured routine with automatic resistance control.</p>
+      <div class="row">
+        <label class="field">Time (min)
+          <input type="number" id="inpWoMin" value="40" min="10" max="180" step="5" />
+        </label>
+        <label class="field">Target kcal
+          <input type="number" id="inpWoKcal" placeholder="Auto" min="0" max="3000" step="25" />
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn sm" onclick="document.getElementById('inpWoMin').value=20">20m</button>
+        <button class="btn sm" onclick="document.getElementById('inpWoMin').value=30">30m</button>
+        <button class="btn sm" onclick="document.getElementById('inpWoMin').value=45">45m</button>
+        <button class="btn sm" onclick="document.getElementById('inpWoMin').value=60">60m</button>
+      </div>
+      <label class="field">Intensity
+        <select id="selWoIntensity">
+          <option value="easy">Easy (Recovery / Z2)</option>
+          <option value="moderate" selected>Moderate (Endurance / Tempo)</option>
+          <option value="hard">Hard (Sweet Spot / Threshold)</option>
+          <option value="intervals">Intervals (VO2 Max / HIIT)</option>
+        </select>
+      </label>
+      <label class="field">Workout Style
+        <select id="selWoStyle">
+          <option value="mixed" selected>Playful Mix (Varied)</option>
+          <option value="pyramid">Pyramid (Up → Peak → Down)</option>
+          <option value="ramps">Rolling Ramps (Step-Up Hills)</option>
+          <option value="surges">Rolling Surges (Fartlek)</option>
+          <option value="classic">Classic (Steady / Repeats)</option>
+        </select>
+      </label>
+      <button class="btn primary" onclick="generateWorkoutRoutine()">Generate Routine</button>
+      <div id="woPreviewMeta" class="hint"></div>
+      <div id="woPreviewNote" class="hint" style="color:#fde68a;"></div>
+      <div class="list" id="woStepsPreview" style="max-height:220px;"></div>
+    </div>
+
+    <div class="section" id="boxSavedRoutes">
       <span class="section-title">Current & Saved Routes</span>
       <div class="hint" id="curRouteInfo">—</div>
       <div class="row">
@@ -517,6 +559,56 @@
       </div>
       <input type="file" id="gpxFileInput" accept=".gpx,application/gpx+xml,text/xml" style="display:none;" onchange="handleGpxFile(event)" />
       <div class="list" id="savedRoutesList"></div>
+    </div>
+    </div>
+
+    <!-- Row Structured Workout Builder -->
+    <div id="rowBuilderWrap" style="display:none;">
+      <div class="section">
+        <span class="section-title">Row Mode</span>
+        <div class="row">
+          <button class="btn sm primary" id="rowModeFreeBtn" onclick="setRowSubmode('free')">Free Row</button>
+          <button class="btn sm" id="rowModeWorkoutBtn" onclick="setRowSubmode('workout')">Workout</button>
+        </div>
+      </div>
+      <div class="section" id="boxRowWorkout" style="display:none;">
+        <p class="hint">Set time, intensity, and optional target calories to generate a structured rowing routine (target split /500m, SPM, watts, and level 1–15).</p>
+        <div class="row">
+          <label class="field">Time (min)
+            <input type="number" id="inpRowWoMin" value="25" min="10" max="120" step="5" />
+          </label>
+          <label class="field">Target kcal
+            <input type="number" id="inpRowWoKcal" placeholder="Auto" min="0" max="2000" step="25" />
+          </label>
+        </div>
+        <div class="row">
+          <button class="btn sm" onclick="document.getElementById('inpRowWoMin').value=15">15m</button>
+          <button class="btn sm" onclick="document.getElementById('inpRowWoMin').value=20">20m</button>
+          <button class="btn sm" onclick="document.getElementById('inpRowWoMin').value=30">30m</button>
+          <button class="btn sm" onclick="document.getElementById('inpRowWoMin').value=45">45m</button>
+        </div>
+        <label class="field">Intensity
+          <select id="selRowWoIntensity">
+            <option value="easy">Easy (Recovery / Z2)</option>
+            <option value="moderate" selected>Moderate (Tempo Row)</option>
+            <option value="hard">Hard (Power Threshold)</option>
+            <option value="intervals">Intervals (Sprints / HIIT)</option>
+          </select>
+        </label>
+        <label class="field">Workout Style
+          <select id="selRowWoStyle">
+            <option value="mixed" selected>Playful Mix (Varied)</option>
+            <option value="pyramid">Pyramid (Up → Peak → Down)</option>
+            <option value="ramps">Ladder Row (Step-Up Climbs)</option>
+            <option value="surges">Power Play (Varied Surges)</option>
+            <option value="classic">Classic (Steady / Repeats)</option>
+          </select>
+        </label>
+        <button class="btn primary" onclick="generateRowWorkoutRoutine()">Generate Rowing Routine</button>
+        <div id="rowWoPreviewMeta" class="hint"></div>
+        <div id="rowWoPreviewNote" class="hint" style="color:#fde68a;"></div>
+        <div class="list" id="rowWoStepsPreview" style="max-height:220px;"></div>
+      </div>
     </div>
   </div>
 
@@ -578,6 +670,14 @@
         </label>
         <label class="field">Max Lvl
           <input type="number" id="setMaxLvl" value="32" min="5" max="100" onchange="saveSettings()" />
+        </label>
+      </div>
+      <div class="row" style="margin-top:4px;align-items:center;">
+        <label class="check" title="Sends experimental FTMS 0x04 / Domyos 0xAD resistance writes to the rower (off by default)">
+          <input type="checkbox" id="setRowAutoRes" onchange="saveSettings()" /> Rower Auto-Res (exp.)
+        </label>
+        <label class="field" style="max-width:110px;">Row Base Lvl
+          <input type="number" id="setRowBaseLvl" value="1" min="1" max="15" onchange="saveSettings()" />
         </label>
       </div>
     </div>
@@ -799,10 +899,78 @@
   <div class="dash-bar">
     <div class="ctrl-group">
       <span class="tag">Rower Resistance</span>
+      <button class="res-btn" id="rLvlDec" style="display:none;" onclick="adjRowRes(-1)">−</button>
       <span class="ctrl-val" id="rLvl">--</span>
+      <button class="res-btn" id="rLvlInc" style="display:none;" onclick="adjRowRes(1)">+</button>
     </div>
     <div class="ctrl-group">
       <button class="btn primary" id="rBtnStart" onclick="toggleStartPause()">▶ Start</button>
+      <button class="btn danger" onclick="openStopModal()">■ Stop</button>
+    </div>
+  </div>
+</section>
+
+<!-- Bike Structured Workout Dashboard (No Map) -->
+<section class="indoor-dash" id="workoutDashboard">
+  <div class="dash-grid">
+    <div class="dash-card">
+      <span class="lbl" id="woBlockLbl">CURRENT BLOCK</span>
+      <span class="big" id="woStepRem">--:--</span>
+      <span class="sub" id="woBlockName">Generate a routine in Setup</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">POWER <span class="zone-badge" id="woZPwr">--</span></span>
+      <span class="big" id="woPwrWrap"><span id="woPower">0</span><span class="unit">W</span></span>
+      <span class="sub" id="woPowerTgt">Target -- W</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">CADENCE</span>
+      <span class="big"><span id="woCad">0</span><span class="unit">rpm</span></span>
+      <span class="sub" id="woCadTgt">Target -- rpm</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">Garmin HR <span class="zone-badge" id="woZHr">--</span></span>
+      <span class="big" id="woHrWrap"><span id="woHr">--</span><span class="unit">bpm</span></span>
+      <span class="sub">Venu 4 Broadcast</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">TIME</span>
+      <span class="big" id="woElapsed">00:00</span>
+      <span class="sub" id="woTotalRem">Left --:--</span>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">TARGET CALORIES</span>
+      <span class="big"><span id="woKcal">0</span><span class="unit" id="woKcalTgt">/ -- kcal</span></span>
+      <div style="height:6px;border-radius:99px;background:rgba(255,255,255,0.1);overflow:hidden;margin-top:4px;">
+        <div id="woKcalBar" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#38bdf8);"></div>
+      </div>
+    </div>
+    <div class="dash-card">
+      <span class="lbl">NEXT BLOCK</span>
+      <span class="big" id="woNextName" style="font-size:20px;">--</span>
+      <span class="sub" id="woNextSub">--</span>
+    </div>
+  </div>
+  <div class="chart-card">
+    <div class="chart-head">
+      <div class="chart-legend">
+        <span id="woTitleLegend" style="color:#fff;font-weight:600;">Structured Workout</span>
+        <span id="woTssLegend" class="hint"></span>
+      </div>
+      <div class="hint" id="woProgressPct">0%</div>
+    </div>
+    <canvas class="chart-canvas" id="workoutChart"></canvas>
+  </div>
+  <div class="dash-bar">
+    <div class="ctrl-group">
+      <span class="tag" id="woResTag">Resistance</span>
+      <button class="res-btn" id="woResDec" onclick="adjActiveWoRes(-1)">−</button>
+      <span class="ctrl-val" id="woRes">--</span>
+      <button class="res-btn" id="woResInc" onclick="adjActiveWoRes(1)">+</button>
+    </div>
+    <div class="ctrl-group">
+      <button class="btn" onclick="skipWorkoutBlock()">⏭ Skip</button>
+      <button class="btn primary" id="woBtnStart" onclick="toggleStartPause()">▶ Start</button>
       <button class="btn danger" onclick="openStopModal()">■ Stop</button>
     </div>
   </div>
@@ -850,6 +1018,11 @@
 let map = null;
 let riderMarker = null;
 let routeData = null;
+let workoutData = null;
+let bikeSubmode = 'route'; // 'route' | 'workout'
+let rowWorkoutData = null;
+let rowSubmode = 'free'; // 'free' | 'workout'
+function fmtRowSplit(s) { return (s && s > 20 && s < 600) ? fmtTime(s) : '--:--'; }
 let lastTel = null;
 let buildMode = 'p2p'; // 'p2p' | 'distance'
 let waypoints = [];
@@ -1740,6 +1913,13 @@ function applyTelemetry(t) {
   btnSP.textContent = spLabel;
   document.getElementById('wBtnStart').textContent = spLabel;
   document.getElementById('rBtnStart').textContent = spLabel;
+  const woBtn = document.getElementById('woBtnStart');
+  if (woBtn) woBtn.textContent = spLabel;
+
+  if (t.bike_submode && t.bike_submode !== bikeSubmode) {
+    bikeSubmode = t.bike_submode;
+    applyActivityModeUI(activityMode);
+  }
 
   // Only update DOM for the currently active mode
   if (activityMode === 'walk') {
@@ -1764,7 +1944,46 @@ function applyTelemetry(t) {
     renderZoneBadge(document.getElementById('wZHr'), document.getElementById('wHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
     drawSessionChart('walkChart', 'walk');
   } else if (activityMode === 'row') {
-    const fmtSplit = (s) => (s && s > 20 && s < 600) ? fmtTime(s) : '--:--';
+    const fmtSplit = fmtRowSplit;
+    const rowAuto = !!t.row_auto_resistance;
+    document.getElementById('rLvlDec').style.display = rowAuto ? '' : 'none';
+    document.getElementById('rLvlInc').style.display = rowAuto ? '' : 'none';
+    if (rowSubmode === 'workout') {
+      const ws = t.row_workout_state;
+      const pwr = t.power_watts || 0;
+      document.getElementById('woPower').textContent = pwr;
+      document.getElementById('woCad').textContent = t.row_spm || 0;
+      document.getElementById('woHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
+      document.getElementById('woElapsed').textContent = fmtTime(t.timer_s);
+      document.getElementById('woKcal').textContent = t.calories_kcal || 0;
+      const curLvl = t.row_level != null ? t.row_level : '--';
+      const tgtLvl = ws ? ws.target_level : (t.row_target_level || '--');
+      document.getElementById('woResTag').textContent = rowAuto ? 'Resistance (exp.)' : 'Target Lvl (handle)';
+      document.getElementById('woResDec').style.display = rowAuto ? '' : 'none';
+      document.getElementById('woResInc').style.display = rowAuto ? '' : 'none';
+      document.getElementById('woRes').textContent = rowAuto
+        ? (t.row_manual_offset ? `Lvl ${tgtLvl} (${t.row_manual_offset > 0 ? '+' : ''}${t.row_manual_offset})` : `Lvl ${tgtLvl}`)
+        : `Set L${tgtLvl} (now ${curLvl})`;
+      renderZoneBadge(document.getElementById('woZPwr'), document.getElementById('woPwrWrap'), pZone, `${pwr}W`);
+      renderZoneBadge(document.getElementById('woZHr'), document.getElementById('woHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
+      if (ws) {
+        document.getElementById('woBlockLbl').textContent = ws.completed ? 'COMPLETE' : `BLOCK ${ws.step_idx + 1} / ${ws.step_count}`;
+        document.getElementById('woStepRem').textContent = ws.completed ? 'DONE' : fmtTime(ws.step_remaining_s);
+        document.getElementById('woBlockName').textContent = ws.step_name;
+        document.getElementById('woPowerTgt').textContent = `Target ${ws.target_watts} W · ${fmtSplit(ws.target_split_500m_s)} /500m`;
+        document.getElementById('woCadTgt').textContent = `Target ${ws.target_cadence_rpm} spm`;
+        document.getElementById('woTotalRem').textContent = `Left ${fmtTime(ws.remaining_s)} · ${Math.round(t.distance_m || 0)} m`;
+        document.getElementById('woKcalTgt').textContent = `/ ${ws.target_kcal} kcal`;
+        const pctK = ws.target_kcal > 0 ? Math.min(100, Math.round(((t.calories_kcal || 0) / ws.target_kcal) * 100)) : 0;
+        document.getElementById('woKcalBar').style.width = `${pctK}%`;
+        document.getElementById('woNextName').textContent = ws.next_name;
+        document.getElementById('woNextSub').textContent = ws.next_duration_s > 0 ? `${ws.next_watts} W · ${fmtTime(ws.next_duration_s)}` : 'Cool-down & Save';
+        const pctT = ws.duration_s > 0 ? Math.min(100, Math.round((ws.elapsed_s / ws.duration_s) * 100)) : 0;
+        document.getElementById('woProgressPct').textContent = `${pctT}%`;
+        drawWorkoutChart(ws.elapsed_s, rowWorkoutData);
+      }
+      return;
+    }
     document.getElementById('rSplit').textContent = fmtSplit(t.row_split_500m_s);
     document.getElementById('rSplitSub').textContent = `Avg ${fmtSplit(t.row_avg_split_500m_s)} · Best ${fmtSplit(t.row_best_split_500m_s)}`;
     document.getElementById('rPower').textContent = t.power_watts || 0;
@@ -1788,6 +2007,38 @@ function applyTelemetry(t) {
     renderZoneBadge(document.getElementById('rZPwr'), document.getElementById('rPwrWrap'), pZone, `${t.power_watts}W / ${ftp}W FTP`);
     renderZoneBadge(document.getElementById('rZHr'), document.getElementById('rHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
     drawSessionChart('rowChart', 'row');
+  } else if (bikeSubmode === 'workout') {
+    const ws = t.workout_state;
+    const woDispPwr = getDisplayedPower(t);
+    document.getElementById('woPower').textContent = woDispPwr;
+    document.getElementById('woCad').textContent = t.cadence_rpm || 0;
+    document.getElementById('woHr').textContent = t.hr_bpm != null ? t.hr_bpm : '--';
+    document.getElementById('woElapsed').textContent = fmtTime(t.timer_s);
+    document.getElementById('woKcal').textContent = t.calories_kcal || 0;
+    document.getElementById('woResTag').textContent = 'Resistance';
+    document.getElementById('woResDec').style.display = '';
+    document.getElementById('woResInc').style.display = '';
+    const resStrW = t.manual_offset ? `Lvl ${t.target_level} (${t.manual_offset > 0 ? '+' : ''}${t.manual_offset})` : `Lvl ${t.target_level}`;
+    document.getElementById('woRes').textContent = resStrW;
+    renderZoneBadge(document.getElementById('woZPwr'), document.getElementById('woPwrWrap'), getPowerZone(woDispPwr, ftp), `${woDispPwr}W / ${ftp}W FTP`);
+    renderZoneBadge(document.getElementById('woZHr'), document.getElementById('woHrWrap'), getHrZone(t.hr_bpm, maxHr), `${t.hr_bpm} bpm / ${maxHr} Max HR`);
+    if (ws) {
+      document.getElementById('woBlockLbl').textContent = ws.completed ? 'COMPLETE' : `BLOCK ${ws.step_idx + 1} / ${ws.step_count}`;
+      document.getElementById('woStepRem').textContent = ws.completed ? 'DONE' : fmtTime(ws.step_remaining_s);
+      document.getElementById('woBlockName').textContent = ws.step_name;
+      const diffW = woDispPwr - ws.target_watts;
+      document.getElementById('woPowerTgt').textContent = `Target ${ws.target_watts} W (${diffW >= 0 ? '+' : ''}${diffW}W)`;
+      document.getElementById('woCadTgt').textContent = `Target ${ws.target_cadence_rpm} rpm`;
+      document.getElementById('woTotalRem').textContent = `Left ${fmtTime(ws.remaining_s)} · ${Math.round(t.distance_m / 1000 * 10) / 10} km`;
+      document.getElementById('woKcalTgt').textContent = `/ ${ws.target_kcal} kcal`;
+      const pctK = ws.target_kcal > 0 ? Math.min(100, Math.round(((t.calories_kcal || 0) / ws.target_kcal) * 100)) : 0;
+      document.getElementById('woKcalBar').style.width = `${pctK}%`;
+      document.getElementById('woNextName').textContent = ws.next_name;
+      document.getElementById('woNextSub').textContent = ws.next_duration_s > 0 ? `${ws.next_watts} W · ${fmtTime(ws.next_duration_s)}` : 'Cool-down & Save';
+      const pctT = ws.duration_s > 0 ? Math.min(100, Math.round((ws.elapsed_s / ws.duration_s) * 100)) : 0;
+      document.getElementById('woProgressPct').textContent = `${pctT}%`;
+      drawWorkoutChart(ws.elapsed_s);
+    }
   } else {
     drawElevationProfile(t.route_dist_m);
   }
@@ -1858,17 +2109,33 @@ function applyActivityModeUI(mode) {
   document.getElementById('modeBtnRow').classList.toggle('active', mode === 'row');
 
   const isBike = mode === 'bike';
-  document.getElementById('map').style.visibility = isBike ? 'visible' : 'hidden';
-  document.getElementById('bikeHudMetrics').style.display = isBike ? '' : 'none';
-  document.getElementById('bikeHudBottom').style.display = isBike ? '' : 'none';
+  const isRow = mode === 'row';
+  const isBikeRoute = isBike && bikeSubmode === 'route';
+  const isBikeWo = isBike && bikeSubmode === 'workout';
+  const isRowWo = isRow && rowSubmode === 'workout';
+  document.getElementById('map').style.visibility = isBikeRoute ? 'visible' : 'hidden';
+  document.getElementById('bikeHudMetrics').style.display = isBikeRoute ? '' : 'none';
+  document.getElementById('bikeHudBottom').style.display = isBikeRoute ? '' : 'none';
+  document.getElementById('workoutDashboard').classList.toggle('active', isBikeWo || isRowWo);
   document.getElementById('walkDashboard').classList.toggle('active', mode === 'walk');
-  document.getElementById('rowDashboard').classList.toggle('active', mode === 'row');
-  document.getElementById('tabRoute').style.display = isBike ? '' : 'none';
-  if (!isBike) {
+  document.getElementById('rowDashboard').classList.toggle('active', isRow && !isRowWo);
+  document.getElementById('tabRoute').style.display = (isBike || isRow) ? '' : 'none';
+  document.getElementById('tabRoute').textContent = isRow ? 'Row Workout' : (isBikeWo ? 'Workout' : 'Route');
+  document.getElementById('bikeBuilderWrap').style.display = isBike ? '' : 'none';
+  document.getElementById('rowBuilderWrap').style.display = isRow ? '' : 'none';
+  if (mode === 'walk') {
     document.getElementById('drawer').classList.add('hidden');
     if (document.getElementById('tabRoute').classList.contains('active')) {
       switchTab('devices');
     }
+  }
+  if (isRowWo && rowWorkoutData) {
+    document.getElementById('woTitleLegend').textContent = rowWorkoutData.name;
+    document.getElementById('woTssLegend').textContent = `Avg ${rowWorkoutData.avg_target_watts}W · ~${rowWorkoutData.est_kcal} kcal`;
+    drawWorkoutChart((lastTel && lastTel.row_workout_state ? lastTel.row_workout_state.elapsed_s : 0), rowWorkoutData);
+  } else if (isBikeWo && workoutData) {
+    document.getElementById('woTitleLegend').textContent = workoutData.name;
+    drawWorkoutChart((lastTel && lastTel.workout_state ? lastTel.workout_state.elapsed_s : 0), workoutData);
   }
   renderPreferredBleRows();
 }
@@ -1988,13 +2255,218 @@ async function adjRes(delta, reset = false) {
   if (res.ok) showToast(`Resistance Lvl ${res.target_level} (offset ${res.manual_offset >= 0 ? '+' : ''}${res.manual_offset})`, 1600);
 }
 
-// Route Builder Actions
+async function adjRowRes(delta) {
+  const res = await apiPost('/api/row/level', { delta });
+  if (res.ok) showToast(`Rower target Lvl ${res.row_level}`, 1600);
+  else if (res.error) showToast(res.error);
+}
+
+function adjActiveWoRes(delta) {
+  if (activityMode === 'row') adjRowRes(delta);
+  else adjRes(delta);
+}
+
+function setRowSubmode(sub) {
+  document.getElementById('rowModeFreeBtn').classList.toggle('primary', sub === 'free');
+  document.getElementById('rowModeWorkoutBtn').classList.toggle('primary', sub === 'workout');
+  document.getElementById('boxRowWorkout').style.display = sub === 'workout' ? '' : 'none';
+  if (rowSubmode !== sub) {
+    apiPost('/api/row/submode', { submode: sub }).then(res => {
+      if (res.ok) {
+        rowSubmode = res.row_submode;
+        if (res.row_workout) renderRowWorkoutPreview(res.row_workout);
+        applyActivityModeUI(activityMode);
+      } else if (res.error) {
+        showToast(res.error);
+      }
+    });
+  }
+}
+
+function renderRowWorkoutPreview(wo) {
+  rowWorkoutData = wo;
+  if (!wo) return;
+  document.getElementById('rowWoPreviewMeta').textContent =
+    `${wo.name} · ${wo.steps.length} blocks · Avg ${wo.avg_target_watts}W · ~${wo.est_kcal} kcal`;
+  document.getElementById('rowWoPreviewNote').textContent = wo.note || '';
+  document.getElementById('rowWoStepsPreview').innerHTML = wo.steps.map(s => {
+    const col = s.kind === 'work' ? '#f59e0b' : (s.kind === 'steady' ? '#22c55e' : (s.kind === 'warmup' ? '#38bdf8' : '#94a3b8'));
+    return `<div class="list-item" style="cursor:default;border-left:3px solid ${col};">
+      <span>${s.name}</span>
+      <span class="hint" style="font-family:var(--mono);">${fmtTime(s.duration_s)} · ${s.target_watts}W · ${fmtRowSplit(s.target_split_500m_s)} · ${s.target_cadence_rpm}spm · L${s.target_level}</span>
+    </div>`;
+  }).join('');
+  if (activityMode === 'row' && rowSubmode === 'workout') {
+    document.getElementById('woTitleLegend').textContent = wo.name;
+    document.getElementById('woTssLegend').textContent = `Avg ${wo.avg_target_watts}W · ~${wo.est_kcal} kcal`;
+    drawWorkoutChart(0, wo);
+  }
+}
+
+async function generateRowWorkoutRoutine() {
+  const duration_min = parseInt(document.getElementById('inpRowWoMin').value, 10) || 25;
+  const intensity = document.getElementById('selRowWoIntensity').value || 'moderate';
+  const style = document.getElementById('selRowWoStyle').value || 'mixed';
+  const rawKcal = document.getElementById('inpRowWoKcal').value.trim();
+  const target_kcal = rawKcal ? parseInt(rawKcal, 10) : null;
+  const res = await apiPost('/api/row/workout/generate', { duration_min, intensity, target_kcal, style });
+  if (res.ok && res.row_workout) {
+    rowSubmode = 'workout';
+    document.getElementById('rowModeFreeBtn').classList.remove('primary');
+    document.getElementById('rowModeWorkoutBtn').classList.add('primary');
+    document.getElementById('boxRowWorkout').style.display = '';
+    renderRowWorkoutPreview(res.row_workout);
+    applyActivityModeUI('row');
+    showToast(`Row routine ready: ${res.row_workout.name} (~${res.row_workout.est_kcal} kcal)`);
+  } else {
+    showToast(res.error || 'Could not generate rowing workout');
+  }
+}
+
+// Route & Workout Builder Actions
 function setBuildMode(mode) {
   buildMode = mode;
   document.getElementById('modeP2PBtn').classList.toggle('primary', mode === 'p2p');
   document.getElementById('modeDistBtn').classList.toggle('primary', mode === 'distance');
+  document.getElementById('modeWorkoutBtn').classList.toggle('primary', mode === 'workout');
   document.getElementById('boxP2P').style.display = mode === 'p2p' ? '' : 'none';
   document.getElementById('boxDist').style.display = mode === 'distance' ? '' : 'none';
+  document.getElementById('boxWorkout').style.display = mode === 'workout' ? '' : 'none';
+  document.getElementById('boxSavedRoutes').style.display = mode === 'workout' ? 'none' : '';
+  const targetSub = mode === 'workout' ? 'workout' : 'route';
+  if (activityMode === 'bike' && bikeSubmode !== targetSub) {
+    apiPost('/api/bike/submode', { submode: targetSub }).then(res => {
+      if (res.ok) {
+        bikeSubmode = res.bike_submode;
+        if (res.workout) renderWorkoutPreview(res.workout);
+        applyActivityModeUI(activityMode);
+      } else if (res.error) {
+        showToast(res.error);
+      }
+    });
+  }
+}
+
+function renderWorkoutPreview(wo) {
+  workoutData = wo;
+  if (!wo) return;
+  document.getElementById('woTitleLegend').textContent = wo.name;
+  document.getElementById('woTssLegend').textContent =
+    `Avg ${wo.avg_target_watts}W · ~${wo.est_kcal} kcal · IF ${wo.est_if.toFixed(2)} · TSS ${wo.est_tss.toFixed(0)}`;
+  document.getElementById('woPreviewMeta').textContent =
+    `${wo.name} · ${wo.steps.length} blocks · Avg ${wo.avg_target_watts}W · ~${wo.est_kcal} kcal (TSS ${Math.round(wo.est_tss)})`;
+  document.getElementById('woPreviewNote').textContent = wo.note || '';
+  const ftp = parseInt(document.getElementById('setFtp').value, 10) || 230;
+  document.getElementById('woStepsPreview').innerHTML = wo.steps.map(s => {
+    const z = getPowerZone(s.target_watts, ftp);
+    const col = z ? z.color : '#38bdf8';
+    return `<div class="list-item" style="cursor:default;border-left:3px solid ${col};">
+      <span>${s.name}</span>
+      <span class="hint" style="font-family:var(--mono);">${fmtTime(s.duration_s)} · ${s.target_watts}W · L${s.target_level}</span>
+    </div>`;
+  }).join('');
+  drawWorkoutChart(0);
+}
+
+async function generateWorkoutRoutine() {
+  const duration_min = parseInt(document.getElementById('inpWoMin').value, 10) || 40;
+  const intensity = document.getElementById('selWoIntensity').value || 'moderate';
+  const style = document.getElementById('selWoStyle').value || 'mixed';
+  const rawKcal = document.getElementById('inpWoKcal').value.trim();
+  const target_kcal = rawKcal ? parseInt(rawKcal, 10) : null;
+  const res = await apiPost('/api/workout/generate', { duration_min, intensity, target_kcal, style });
+  if (res.ok && res.workout) {
+    bikeSubmode = 'workout';
+    renderWorkoutPreview(res.workout);
+    applyActivityModeUI('bike');
+    showToast(`Routine ready: ${res.workout.name} (~${res.workout.est_kcal} kcal)`);
+  } else {
+    showToast(res.error || 'Could not generate workout');
+  }
+}
+
+async function skipWorkoutBlock() {
+  const ep = activityMode === 'row' ? '/api/row/workout/skip' : '/api/workout/skip';
+  const res = await apiPost(ep, {});
+  if (!res.ok) showToast(res.error || 'Cannot skip block');
+  else if (res.completed) showToast('Workout complete! Press Stop to save.');
+  else showToast(`Skipped to ${res.step_name}`);
+}
+
+function drawWorkoutChart(elapsedS, dataObj = null) {
+  const activeWo = dataObj || (activityMode === 'row' ? rowWorkoutData : workoutData);
+  const canvas = document.getElementById('workoutChart');
+  if (!canvas || !activeWo || !activeWo.steps || !activeWo.steps.length) return;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (w < 20 || h < 20) return;
+  const dpr = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const steps = activeWo.steps;
+  const totalS = Math.max(1, activeWo.duration_s || steps.reduce((a, b) => a + b.duration_s, 0));
+  const ftp = parseInt(document.getElementById('setFtp').value, 10) || 230;
+  const maxPct = Math.max(1.15, ...steps.map(s => s.target_pct_ftp || 0)) * 1.1;
+  const padT = 14, padB = 20;
+  const plotH = Math.max(10, h - padT - padB);
+
+  let acc = 0;
+  for (const s of steps) {
+    const x0 = (acc / totalS) * (w - 8) + 4;
+    const bw = Math.max(2, (s.duration_s / totalS) * (w - 8) - 2);
+    const bh = Math.max(8, (s.target_pct_ftp / maxPct) * plotH);
+    const y0 = padT + plotH - bh;
+    const z = getPowerZone(s.target_watts, ftp);
+    const done = elapsedS >= acc + s.duration_s;
+    const active = elapsedS >= acc && elapsedS < acc + s.duration_s;
+    ctx.fillStyle = z ? z.color : '#38bdf8';
+    ctx.globalAlpha = active ? 0.95 : (done ? 0.35 : 0.65);
+    ctx.fillRect(x0, y0, bw, bh);
+    if (active) {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x0, y0, bw, bh);
+    }
+    acc += s.duration_s;
+  }
+  ctx.globalAlpha = 1;
+
+  // FTP dashed reference line
+  const ftpY = padT + plotH - (1.0 / maxPct) * plotH;
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(4, ftpY);
+  ctx.lineTo(w - 4, ftpY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Playhead line
+  const px = (Math.min(totalS, Math.max(0, elapsedS)) / totalS) * (w - 8) + 4;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(px, 6);
+  ctx.lineTo(px, padT + plotH);
+  ctx.stroke();
+
+  // Time labels
+  ctx.fillStyle = 'rgba(148,163,184,0.85)';
+  ctx.font = '10px ui-monospace, monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('00:00', 4, h - 4);
+  ctx.textAlign = 'center';
+  ctx.fillText(fmtTime(totalS / 2), w / 2, h - 4);
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtTime(totalS), w - 4, h - 4);
+  ctx.textAlign = 'left';
 }
 
 function renderWaypointMarkers() {
@@ -2357,6 +2829,8 @@ async function saveSettings() {
     base_level: Number.isFinite(rawBase) ? rawBase : 18,
     grade_sensitivity: Number.isFinite(rawSens) ? rawSens : 1.0,
     max_level: Number.isFinite(rawMax) ? rawMax : 32,
+    row_auto_resistance: document.getElementById('setRowAutoRes').checked,
+    row_base_level: parseInt(document.getElementById('setRowBaseLvl').value, 10) || 1,
     weight_kg: Number.isFinite(rawWeight) ? rawWeight : 85,
     height_cm: Number.isFinite(rawHeight) ? rawHeight : 188,
     age: Number.isFinite(rawAge) ? rawAge : 32,
@@ -2589,6 +3063,8 @@ async function boot() {
     document.getElementById('setBaseLvl').value = init.settings.base_level ?? 18;
     document.getElementById('setSens').value = init.settings.grade_sensitivity ?? 1.0;
     document.getElementById('setMaxLvl').value = init.settings.max_level ?? 32;
+    document.getElementById('setRowAutoRes').checked = !!init.settings.row_auto_resistance;
+    document.getElementById('setRowBaseLvl').value = init.settings.row_base_level ?? 1;
     document.getElementById('setWeight').value = init.settings.weight_kg ?? 85;
     document.getElementById('setHeight').value = init.settings.height_cm ?? 188;
     document.getElementById('setAge').value = init.settings.age ?? 32;
@@ -2605,6 +3081,16 @@ async function boot() {
     lastChartSec = Math.floor(chartPoints[chartPoints.length - 1].t || 0);
   }
   document.getElementById('pSmoothLbl').textContent = powerSmoothMode;
+  if (init.bike_submode) bikeSubmode = init.bike_submode;
+  if (init.workout) renderWorkoutPreview(init.workout);
+  if (init.bike_submode === 'workout') setBuildMode('workout');
+  if (init.row_submode) rowSubmode = init.row_submode;
+  if (init.row_workout) renderRowWorkoutPreview(init.row_workout);
+  if (init.row_submode === 'workout') {
+    document.getElementById('rowModeFreeBtn').classList.remove('primary');
+    document.getElementById('rowModeWorkoutBtn').classList.add('primary');
+    document.getElementById('boxRowWorkout').style.display = '';
+  }
   if (init.telemetry) {
     if (init.telemetry.activity_mode) applyActivityModeUI(init.telemetry.activity_mode);
     animPos.lat = init.telemetry.lat;

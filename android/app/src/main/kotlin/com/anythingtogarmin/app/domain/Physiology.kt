@@ -2,6 +2,7 @@ package com.anythingtogarmin.app.domain
 
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.round
 import kotlin.math.roundToInt
 
 object Physiology {
@@ -115,8 +116,8 @@ object Physiology {
         val lvlRatio = (clamped - 1) / max(1.0, (maxLevel - 1).toDouble())
         val baseW = 55.0 + lvlRatio * 175.0
         val spmRatio = strokeRateSpm / 24.0
-        return (baseW * (0.65 * spmRatio.pow(1.3) + 0.35 * spmRatio.pow(2.2)))
-            .roundToInt()
+        return round(baseW * (0.65 * spmRatio.pow(1.3) + 0.35 * spmRatio.pow(2.2)))
+            .toInt()
             .coerceIn(0, 1500)
     }
 

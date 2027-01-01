@@ -55,6 +55,7 @@ object FitConstants {
 
     const val SUB_SPORT_GENERIC = 0
     const val SUB_SPORT_TREADMILL = 1
+    const val SUB_SPORT_INDOOR_CYCLING = 6
     const val SUB_SPORT_ROAD = 7
     const val SUB_SPORT_INDOOR_ROWING = 14
     const val SUB_SPORT_VIRTUAL_ACTIVITY = 58
@@ -80,6 +81,27 @@ data class WalkRecordSample(
     val stepsTotal: Int = 0,
 )
 
+data class WalkLapSummary(
+    val startUnixTs: Double,
+    val endUnixTs: Double,
+    val elapsedS: Double,
+    val timerS: Double,
+    val distanceM: Double,
+    val caloriesKcal: Int,
+    val ascentM: Double = 0.0,
+    val descentM: Double = 0.0,
+    val totalStrides: Int = 0,
+    val avgSpeedMps: Double = 0.0,
+    val maxSpeedMps: Double = 0.0,
+    val avgHr: Int? = null,
+    val maxHr: Int? = null,
+    val avgCadence: Int? = null,
+    val maxCadence: Int? = null,
+    val avgPower: Int? = null,
+    val maxPower: Int? = null,
+    val lapTrigger: Int = 7,
+)
+
 data class WalkSessionSummary(
     val startUnixTs: Double,
     val endUnixTs: Double,
@@ -98,6 +120,7 @@ data class WalkSessionSummary(
     val garminSerialNumber: Long = FitConstants.UPLOAD_DEVICE_SERIAL,
     val garminSoftwareVersion: Int = FitConstants.GARMIN_SW_VERSION,
     val samples: List<WalkRecordSample> = emptyList(),
+    val laps: List<WalkLapSummary> = emptyList(),
 )
 
 data class CyclingRecordSample(
@@ -494,20 +517,59 @@ object FitEncoder {
             Triple(25, 1, FitConstants.FIT_ENUM),
             Triple(39, 1, FitConstants.FIT_ENUM),
         )))
-        body.write(buildData(4, ByteBuffer.allocate(57).order(ByteOrder.LITTLE_ENDIAN)
-            .putInt(endFitTs.toInt()).putInt(startFitTs.toInt())
-            .putInt(elapsedMs.toInt()).putInt(timerMs.toInt())
-            .putInt(totalDistCm.toInt()).putInt(totalStrides)
-            .putInt(avgSpeedMms).putInt(maxSpeedMms)
-            .putShort(0).putShort(totalKcal.toShort())
-            .putShort(avgSpeedMms.toShort()).putShort(maxSpeedMms.toShort())
-            .putShort(avgPwr.toShort()).putShort(maxPwr.toShort())
-            .putShort(totalAsc.toShort()).putShort(totalDesc.toShort())
-            .put(9).put(1)
-            .put(avgHr.toByte()).put(maxHr.toByte())
-            .put(avgCad.toByte()).put(maxCad.toByte())
-            .put(7).put(session.sport.toByte()).put(session.subSport.toByte())
-            .array()))
+        val lapsToWrite = session.laps.ifEmpty {
+            listOf(
+                WalkLapSummary(
+                    startUnixTs = session.startUnixTs,
+                    endUnixTs = session.endUnixTs,
+                    elapsedS = session.totalElapsedS,
+                    timerS = session.totalTimerS,
+                    distanceM = session.totalDistanceM,
+                    caloriesKcal = totalKcal,
+                    ascentM = session.totalAscentM,
+                    descentM = session.totalDescentM,
+                    totalStrides = if (totalStrides == FitConstants.UINT32_INVALID.toInt()) 0 else totalStrides,
+                    avgSpeedMps = avgSpeedMms / 1000.0,
+                    maxSpeedMps = maxSpeedMms / 1000.0,
+                    avgHr = if (avgHr != FitConstants.UINT8_INVALID) avgHr else null,
+                    maxHr = if (maxHr != FitConstants.UINT8_INVALID) maxHr else null,
+                    avgCadence = if (avgCad != FitConstants.UINT8_INVALID) avgCad else null,
+                    maxCadence = if (maxCad != FitConstants.UINT8_INVALID) maxCad else null,
+                    avgPower = if (avgPwr != FitConstants.UINT16_INVALID) avgPwr else null,
+                    maxPower = if (maxPwr != FitConstants.UINT16_INVALID) maxPwr else null,
+                    lapTrigger = 7,
+                )
+            )
+        }
+        lapsToWrite.forEachIndexed { lapIdx, lap ->
+            val lStartTs = unixToFitTimestamp(lap.startUnixTs)
+            val lEndTs = max(lStartTs + 1L, unixToFitTimestamp(lap.endUnixTs))
+            val lElapsedMs = max(1000L, (lap.elapsedS * 1000.0).roundToLong())
+            val lTimerMs = max(1000L, (lap.timerS * 1000.0).roundToLong())
+            val lDistCm = max(0L, (lap.distanceM * 100.0).roundToLong())
+            val lStrides = if (session.laps.isNotEmpty() || totalStrides != FitConstants.UINT32_INVALID.toInt()) lap.totalStrides else FitConstants.UINT32_INVALID.toInt()
+            val lAvgSpd = (lap.avgSpeedMps * 1000.0).roundToInt().coerceIn(0, 65534)
+            val lMaxSpd = max(lAvgSpd, (lap.maxSpeedMps * 1000.0).roundToInt().coerceIn(0, 65534))
+            body.write(buildData(4, ByteBuffer.allocate(57).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(lEndTs.toInt()).putInt(lStartTs.toInt())
+                .putInt(lElapsedMs.toInt()).putInt(lTimerMs.toInt())
+                .putInt(lDistCm.toInt()).putInt(lStrides)
+                .putInt(lAvgSpd).putInt(lMaxSpd)
+                .putShort(lapIdx.toShort()).putShort(lap.caloriesKcal.coerceIn(0, 65534).toShort())
+                .putShort(lAvgSpd.toShort()).putShort(lMaxSpd.toShort())
+                .putShort((lap.avgPower ?: FitConstants.UINT16_INVALID).toShort())
+                .putShort((lap.maxPower ?: FitConstants.UINT16_INVALID).toShort())
+                .putShort(lap.ascentM.roundToInt().coerceIn(0, 65534).toShort())
+                .putShort(lap.descentM.roundToInt().coerceIn(0, 65534).toShort())
+                .put(9).put(1)
+                .put((lap.avgHr ?: FitConstants.UINT8_INVALID).toByte())
+                .put((lap.maxHr ?: FitConstants.UINT8_INVALID).toByte())
+                .put((lap.avgCadence ?: FitConstants.UINT8_INVALID).toByte())
+                .put((lap.maxCadence ?: FitConstants.UINT8_INVALID).toByte())
+                .put((lap.lapTrigger and 0xFF).toByte())
+                .put(session.sport.toByte()).put(session.subSport.toByte())
+                .array()))
+        }
 
         // 7. session
         body.write(buildDef(5, FitConstants.MESG_SESSION, listOf(
@@ -963,7 +1025,11 @@ object FitEncoder {
         outputDir.mkdirs()
         val dtStr = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US)
             .format(Date((session.startUnixTs * 1000.0).toLong()))
-        val prefix = if (session.subSport == FitConstants.SUB_SPORT_VIRTUAL_ACTIVITY) "virtual_ride" else "cycling_ride"
+        val prefix = when (session.subSport) {
+            FitConstants.SUB_SPORT_INDOOR_CYCLING -> "indoor_ride"
+            FitConstants.SUB_SPORT_VIRTUAL_ACTIVITY -> "virtual_ride"
+            else -> "cycling_ride"
+        }
         val file = File(outputDir, "${prefix}_$dtStr.fit")
         file.writeBytes(encodeCyclingFitBytes(session))
         return file

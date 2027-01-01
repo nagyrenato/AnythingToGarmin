@@ -67,6 +67,7 @@ SPORT_WALKING = 11
 SPORT_ROWING = 15
 SUB_SPORT_GENERIC = 0
 SUB_SPORT_TREADMILL = 1
+SUB_SPORT_INDOOR_CYCLING = 6
 SUB_SPORT_ROAD = 7
 SUB_SPORT_INDOOR_ROWING = 14
 SUB_SPORT_INDOOR_WALKING = 30
@@ -98,6 +99,30 @@ class WalkRecordSample:
 
 
 @dataclass
+class WalkLapSummary:
+    """Per-block lap summary for structured indoor rowing / treadmill workouts."""
+
+    start_unix_ts: float
+    end_unix_ts: float
+    elapsed_s: float
+    timer_s: float
+    distance_m: float
+    calories_kcal: int
+    ascent_m: float = 0.0
+    descent_m: float = 0.0
+    total_strides: int = 0
+    avg_speed_mps: float = 0.0
+    max_speed_mps: float = 0.0
+    avg_hr: Optional[int] = None
+    max_hr: Optional[int] = None
+    avg_cadence: Optional[int] = None
+    max_cadence: Optional[int] = None
+    avg_power: Optional[int] = None
+    max_power: Optional[int] = None
+    lap_trigger: int = 7
+
+
+@dataclass
 class WalkSessionSummary:
     """Complete recorded walk or indoor rowing session ready to encode into a .fit file."""
 
@@ -120,6 +145,7 @@ class WalkSessionSummary:
     garmin_serial_number: int = 3443663310
     garmin_software_version: int = 1832
     samples: List[WalkRecordSample] = field(default_factory=list)
+    laps: List[WalkLapSummary] = field(default_factory=list)
 
 
 def fit_crc16(data: bytes, crc: int = 0) -> int:
@@ -483,39 +509,74 @@ def encode_walk_fit_bytes(session: WalkSessionSummary) -> bytes:
         (39, 1, FIT_ENUM),     # sub_sport
     ]
     body.extend(_build_definition_message(4, MESG_LAP, lap_fields))
-    body.extend(
-        _build_data_message(
-            4,
-            struct.pack(
-                "<IIIIIIIIHHHHHHHHBBBBBBBBB",
-                end_fit_ts,
-                start_fit_ts,
-                elapsed_ms,
-                timer_ms,
-                total_dist_cm,
-                total_strides,
-                avg_speed_mms,
-                max_speed_mms,
-                0,  # message_index
-                total_kcal,
-                avg_speed_mms,
-                max_speed_mms,
-                avg_pwr,
-                max_pwr,
-                total_ascent,
-                total_descent,
-                9,  # lap event
-                1,  # stop
-                avg_hr,
-                max_hr,
-                avg_cad,
-                max_cad,
-                7,  # session_end
-                session.sport,
-                session.sub_sport,
-            ),
+    laps_to_write = list(session.laps) if session.laps else [
+        WalkLapSummary(
+            start_unix_ts=session.start_unix_ts,
+            end_unix_ts=session.end_unix_ts,
+            elapsed_s=session.total_elapsed_s,
+            timer_s=session.total_timer_s,
+            distance_m=session.total_distance_m,
+            calories_kcal=total_kcal,
+            ascent_m=session.total_ascent_m,
+            descent_m=session.total_descent_m,
+            total_strides=0 if total_strides == UINT32_INVALID else int(total_strides),
+            avg_speed_mps=avg_speed_mps,
+            max_speed_mps=max_speed_mms / 1000.0,
+            avg_hr=avg_hr if avg_hr != UINT8_INVALID else None,
+            max_hr=max_hr if max_hr != UINT8_INVALID else None,
+            avg_cadence=avg_cad if avg_cad != UINT8_INVALID else None,
+            max_cadence=max_cad if max_cad != UINT8_INVALID else None,
+            avg_power=avg_pwr if avg_pwr != UINT16_INVALID else None,
+            max_power=max_pwr if max_pwr != UINT16_INVALID else None,
+            lap_trigger=7,
         )
-    )
+    ]
+    for lap_idx, lap in enumerate(laps_to_write):
+        l_start_ts = unix_to_fit_timestamp(lap.start_unix_ts)
+        l_end_ts = max(l_start_ts + 1, unix_to_fit_timestamp(lap.end_unix_ts))
+        l_elapsed_ms = max(1000, int(round(lap.elapsed_s * 1000.0)))
+        l_timer_ms = max(1000, int(round(lap.timer_s * 1000.0)))
+        l_dist_cm = max(0, int(round(lap.distance_m * 100.0)))
+        l_strides = (
+            int(lap.total_strides)
+            if (session.laps or total_strides != UINT32_INVALID)
+            else UINT32_INVALID
+        )
+        l_avg_spd = max(0, min(65534, int(round(lap.avg_speed_mps * 1000.0))))
+        l_max_spd = max(l_avg_spd, max(0, min(65534, int(round(lap.max_speed_mps * 1000.0)))))
+        body.extend(
+            _build_data_message(
+                4,
+                struct.pack(
+                    "<IIIIIIIIHHHHHHHHBBBBBBBBB",
+                    l_end_ts,
+                    l_start_ts,
+                    l_elapsed_ms,
+                    l_timer_ms,
+                    l_dist_cm,
+                    l_strides,
+                    l_avg_spd,
+                    l_max_spd,
+                    lap_idx,
+                    max(0, min(65534, int(lap.calories_kcal))),
+                    l_avg_spd,
+                    l_max_spd,
+                    int(lap.avg_power) if lap.avg_power is not None else UINT16_INVALID,
+                    int(lap.max_power) if lap.max_power is not None else UINT16_INVALID,
+                    max(0, min(65534, int(round(lap.ascent_m)))),
+                    max(0, min(65534, int(round(lap.descent_m)))),
+                    9,  # lap event
+                    1,  # stop
+                    int(lap.avg_hr) if lap.avg_hr is not None else UINT8_INVALID,
+                    int(lap.max_hr) if lap.max_hr is not None else UINT8_INVALID,
+                    int(lap.avg_cadence) if lap.avg_cadence is not None else UINT8_INVALID,
+                    int(lap.max_cadence) if lap.max_cadence is not None else UINT8_INVALID,
+                    int(lap.lap_trigger) & 0xFF,
+                    session.sport,
+                    session.sub_sport,
+                ),
+            )
+        )
 
     # -----------------------------------------------------------------------
     # 7. session (Local 5, Global 18)
@@ -1321,11 +1382,12 @@ def save_cycling_fit_file(session: CyclingSessionSummary, output_dir: str) -> st
     dt_str = datetime.datetime.fromtimestamp(session.start_unix_ts).strftime(
         "%Y%m%d_%H%M%S"
     )
-    prefix = (
-        "virtual_ride"
-        if session.sub_sport == SUB_SPORT_VIRTUAL_ACTIVITY
-        else "cycling_ride"
-    )
+    if session.sub_sport == SUB_SPORT_INDOOR_CYCLING:
+        prefix = "indoor_ride"
+    elif session.sub_sport == SUB_SPORT_VIRTUAL_ACTIVITY:
+        prefix = "virtual_ride"
+    else:
+        prefix = "cycling_ride"
     filename = f"{prefix}_{dt_str}.fit"
     filepath = os.path.abspath(os.path.join(output_dir, filename))
     fit_bytes = encode_cycling_fit_bytes(session)

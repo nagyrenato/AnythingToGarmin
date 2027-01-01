@@ -145,8 +145,11 @@ fun AnythingToGarminApp(
             .background(Color(0xFF0B0F17))
             .safeDrawingPadding(),
     ) {
-        // 1. Primary Canvas: Full-bleed MapLibre 2D Map (Bike) or No-Map Dashboard (Walk / Row)
-        if (state.activityMode == ActivityMode.BIKE) {
+        val isBikeRoute = state.activityMode == ActivityMode.BIKE && state.bikeSubmode != "workout"
+        val isBikeWorkout = state.activityMode == ActivityMode.BIKE && state.bikeSubmode == "workout"
+        val isRowWorkout = state.activityMode == ActivityMode.ROW && state.rowSubmode == "workout"
+        // 1. Primary Canvas: Full-bleed MapLibre 2D Map (Bike Route) or Dashboard (Workout / Walk / Row)
+        if (isBikeRoute) {
             BikeMapView(
                 modifier = Modifier.fillMaxSize(),
                 route = state.route,
@@ -169,6 +172,27 @@ fun AnythingToGarminApp(
                     }
                 },
                 onMapCenterChanged = { la, lo -> mapCenter = la to lo },
+            )
+        } else if (isBikeWorkout || isRowWorkout) {
+            StructuredWorkoutDashboard(
+                state = state,
+                controller = controller,
+                isRow = isRowWorkout,
+                dispPower = if (isRowWorkout) state.powerWatts else dispPower,
+                pZone = pZone,
+                hZone = hZone,
+                onStartPause = {
+                    if (state.rideState == RideState.RIDING) controller.pause()
+                    else {
+                        val err = controller.startOrResume()
+                        if (err != null) showToast(err) else drawerOpen = false
+                    }
+                },
+                onSkipBlock = {
+                    val msg = if (isRowWorkout) controller.skipRowWorkoutStep() else controller.skipWorkoutStep()
+                    msg?.let(::showToast)
+                },
+                onStopSave = { requestStopDialog() },
             )
         } else {
             IndoorDashboard(
@@ -222,8 +246,8 @@ fun AnythingToGarminApp(
                 }
             }
 
-            // Bike Compact Telemetry Strip
-            if (state.activityMode == ActivityMode.BIKE) {
+            // Bike Compact Telemetry Strip (only on map/route view)
+            if (isBikeRoute) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
@@ -328,8 +352,8 @@ fun AnythingToGarminApp(
             }
         }
 
-        // 3. Bottom Bike Elevation + 500m Radar + Ride Controls
-        if (state.activityMode == ActivityMode.BIKE) {
+        // 3. Bottom Bike Elevation + 500m Radar + Ride Controls (only on map/route view)
+        if (isBikeRoute) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -489,6 +513,165 @@ fun AnythingToGarminApp(
 }
 
 @Composable
+private fun StructuredWorkoutDashboard(
+    state: WorkoutUiSnapshot,
+    controller: WorkoutController,
+    isRow: Boolean = false,
+    dispPower: Int,
+    pZone: ZoneInfo?,
+    hZone: ZoneInfo?,
+    onStartPause: () -> Unit,
+    onSkipBlock: () -> Unit,
+    onStopSave: () -> Unit,
+) {
+    val ws = if (isRow) state.activeRowWorkoutState else state.activeWorkoutState
+    val chartWo = if (isRow) state.rowStructuredWorkout else state.structuredWorkout
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF111C30), Color(0xFF090D14))))
+            .padding(start = 14.dp, end = 14.dp, top = 54.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DashCard(
+                label = if (ws == null) "CURRENT BLOCK" else if (ws.completed) "COMPLETE" else "BLOCK ${ws.stepIdx + 1}/${ws.stepCount}",
+                big = if (ws == null) "--:--" else if (ws.completed) "DONE" else formatTime(ws.stepRemainingS),
+                sub = ws?.stepName ?: "Open Setup → Workout",
+                modifier = Modifier.weight(1f),
+            )
+            val diffTxt = ws?.let {
+                if (isRow) {
+                    val spl = it.targetSplit500mS?.let { s -> formatTime(s) } ?: "--:--"
+                    "Target ${it.targetWatts}W · $spl /500m"
+                } else {
+                    val d = dispPower - it.targetWatts
+                    "Target ${it.targetWatts}W (${if (d >= 0) "+" else ""}${d}W)"
+                }
+            } ?: "Target -- W"
+            DashCard(
+                label = "POWER",
+                big = "$dispPower W",
+                sub = diffTxt,
+                modifier = Modifier.weight(1f),
+                valueColor = pZone?.color ?: Color.White,
+            )
+            DashCard(
+                label = if (isRow) "STROKE RATE" else "CADENCE",
+                big = if (isRow) "${state.rowSpm} spm" else "${state.cadenceRpm} rpm",
+                sub = ws?.let { "Target ${it.targetCadenceRpm} ${if (isRow) "spm" else "rpm"}" } ?: "Target --",
+                modifier = Modifier.weight(1f),
+            )
+            DashCard(
+                label = "GARMIN HR",
+                big = "${state.hrBpm ?: "--"} bpm",
+                sub = hZone?.code ?: "Venu 4 Broadcast",
+                modifier = Modifier.weight(1f),
+                valueColor = hZone?.color ?: Color.White,
+            )
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DashCard(
+                label = "TIME",
+                big = formatTime(state.timerS),
+                sub = ws?.let {
+                    if (isRow) "Left ${formatTime(it.remainingS)} · ${state.distanceM.roundToInt()} m"
+                    else "Left ${formatTime(it.remainingS)} · ${"%.1f".format(state.distanceM / 1000.0)} km"
+                } ?: "Active",
+                modifier = Modifier.weight(1f),
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xC8111827))
+                    .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("TARGET CALORIES", color = Color(0xFF94A3B8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                val tgtK = ws?.targetKcal ?: 0
+                Text(
+                    "${state.caloriesKcal} / ${if (tgtK > 0) tgtK else "--"} kcal",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                )
+                val frac = if (tgtK > 0) (state.caloriesKcal.toFloat() / tgtK).coerceIn(0f, 1f) else 0f
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(Color.White.copy(alpha = 0.10f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(frac)
+                            .height(6.dp)
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF22C55E), Color(0xFF38BDF8))))
+                    )
+                }
+            }
+            DashCard(
+                label = "NEXT BLOCK",
+                big = ws?.nextName ?: "--",
+                sub = if (ws != null && ws.nextDurationS > 0) "${ws.nextWatts} W · ${formatTime(ws.nextDurationS.toDouble())}" else "Cool-down & Save",
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        WorkoutProfileChartCard(
+            workout = chartWo,
+            elapsedS = ws?.elapsedS ?: 0.0,
+            ftpWatts = state.settings.ftpWatts,
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xDB111827))
+                .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (isRow) {
+                    val rowAuto = state.settings.rowAutoResistance
+                    val tgtLvl = ws?.targetLevel ?: state.rowTargetLevel
+                    Text(if (rowAuto) "RESISTANCE (EXP.)" else "TARGET LVL (HANDLE)", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (rowAuto) {
+                        ResStepBtn("−") { controller.adjustRowResistance(-1) }
+                        val rTxt = if (state.rowManualOffset != 0) "Lvl $tgtLvl (${if (state.rowManualOffset > 0) "+" else ""}${state.rowManualOffset})" else "Lvl $tgtLvl"
+                        Text(rTxt, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                        ResStepBtn("+") { controller.adjustRowResistance(1) }
+                    } else {
+                        Text("Set L$tgtLvl (now ${state.rowLevel ?: "--"})", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    }
+                } else {
+                    Text("RESISTANCE", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    ResStepBtn("−") { controller.adjustResistanceOffset(-1) }
+                    val rTxt = if (state.manualOffset != 0) "Lvl ${state.targetLevel} (${if (state.manualOffset > 0) "+" else ""}${state.manualOffset})" else "Lvl ${state.targetLevel}"
+                    Text(rTxt, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
+                    ResStepBtn("+") { controller.adjustResistanceOffset(1) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionBtn("⏭ Skip") { onSkipBlock() }
+                val spLabel = when {
+                    state.rideState == RideState.RIDING -> "⏸ Pause"
+                    state.rideState == RideState.PAUSED && state.autoPaused -> "⏸ Auto-Paused"
+                    state.rideState == RideState.PAUSED -> "▶ Resume"
+                    else -> "▶ Start"
+                }
+                ActionBtn(spLabel, primary = true) { onStartPause() }
+                ActionBtn("■ Stop", danger = true) { onStopSave() }
+            }
+        }
+    }
+}
+
+@Composable
 private fun IndoorDashboard(
     state: WorkoutUiSnapshot,
     controller: WorkoutController,
@@ -597,11 +780,14 @@ private fun IndoorDashboard(
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("ROWER RESISTANCE (READ-ONLY)", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    val rowAuto = state.settings.rowAutoResistance
+                    Text(if (rowAuto) "ROWER RESISTANCE (EXP.)" else "ROWER RESISTANCE (READ-ONLY)", color = Color(0xFF94A3B8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    if (rowAuto) ResStepBtn("−") { controller.adjustRowResistance(-1) }
                     Text(
                         state.rowLevel?.let { "Lvl $it / ${state.rowMaxLevel}" } ?: "--",
                         color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
                     )
+                    if (rowAuto) ResStepBtn("+") { controller.adjustRowResistance(1) }
                 }
             }
 

@@ -730,5 +730,2291 @@
   },
   "fit_crc_hello": 14785,
   "cycling_fit_b64": "DiBECIMDAAAuRklUwzFAAAAAAAYDBIwEBIYBAoQCAoQFAoQAAQAAziFCzYCXdUUBACMSAAAEQQAAFwAH/QSGAwSMAgKEBAKEBQKEAAECGQEAAYCXdUXOIULNAQAjEigHAAVHAAAMAAMAAQABAQADGAcHAjpHb2xkZW4gUmlkZQAAAAAAAAAAAAAAAABCAAAVAAT9BIYAAQABAQAEAQICgJd1RQAAAEMAABQADv0EhgAEhQEEhQUEhkkEhk4EhgYChAIChAcChAkCgyEChAMBAgQBAgoBAgOAl3VFCBrkIEahUg4AAAAAKCMAAFQLAAAoI1QL3ACWAAAAjFUSA4GXdUWxHuQgRqFSDoQDAAAoIwAAVgsAACgjVgvhAJYAAQCNVRIDgpd1RVoj5CBGoVIOCAcAACgjAABXCwAAKCNXC+YAlgACAI5VEgODl3VFAyjkIEahUg6MCgAAKCMAAFgLAAAoI1gL6wCWAAMAj1USA4SXdUWsLOQgRqFSDhAOAAAoIwAAWgsAACgjWgvwAJYABACQVRIChZd1RQAEAEQAABMAHv0EhgIEhgMEhQQEhQUEhQYEhQcEhggEhgkEhikEhm4Ehm8Ehv4ChAsChA0ChA4ChBMChBQChBUChBYChCEChAABAAEBAA8BAhABAhEBAhIBAhgBABkBACcBAASFl3VFgJd1RQga5CBGoVIOrCzkIEahUg6IEwAAiBMAAJQRAABMBAAAKCMAACgjAAAAAAIAKCMoI+YA8AACAAAA5gAJAY6QVVUHAjpFAAASAC79BIYCBIYDBIUEBIUHBIYIBIYJBIYdBIUeBIUfBIUgBIUwBIZ8BIZ9BIZ+BIZ/BIaABIb+AoQLAoQOAoQPAoQUAoQVAoQWAoQXAoQZAoQaAoQiAoQjAoQkAoQxAoQyAoRHAoQ0AoM3AoM4AoMAAQABAQAFAQAGAQAQAQIRAQISAQITAQIcAQBuGAcFhZd1RYCXdUUIGuQgRqFSDogTAACIEwAAlBEAAKws5CBGoVIOCBrkIEahUg5MBAAAKCMAACgjAABXCwAAVAsAAFoLAAAAAAIAKCMoI+YA8AACAAAAAAABAOYAAQDoA1cLWgtUC5YAlgCWAAgBAjqOkFVVAEdvbGRlbiBSaWRlAAAAAAAAAAAAAAAAAEYAACIAB/0EhgAEhgUEhgEChAIBAAMBAAQBAAaFl3VFiBMAAJWldUUBAAAaAf29",
-  "walk_fit_b64": "DiBECM8CAAAuRklU15RAAAAAAAYDBIwEBIYBAoQCAoQFAoQAAQAAziFCzYCXdUUBACMSAAAEQQAAFwAH/QSGAwSMAgKEBAKEBQKEAAECGQEAAYCXdUXOIULNAQAjEigHAAVHAAAMAAMAAQABAQADGAcHCzpWaXJ0dWFsIFdhbGsAAAAAAAAAAAAAAABCAAAVAAT9BIYAAQABAQAEAQICgJd1RQAAAEMAABQADP0EhgUEhkkEhk4EhgYChAIChAcChAkCgyEChAMBAgQBAgoBAgOAl3VFAAAAAG0FAABUCwAAbQVUC1QAyAABAGA7/wOBl3VFjAAAAG0FAABUCwAAbQVUC1QAyAABAGE7/wOCl3VFGAEAAG0FAABUCwAAbQVUC1QAyAABAGI7/wODl3VFpAEAAG0FAABVCwAAbQVVC1QAyAABAGM7/wOEl3VFMAIAAG0FAABVCwAAbQVVC1QAyAABAGQ7/wKFl3VFAAQARAAAEwAZ/QSGAgSGBwSGCASGCQSGCgSGbgSGbwSG/gKECwKEDQKEDgKEEwKEFAKEFQKEFgKEAAEAAQEADwECEAECEQECEgECGAEAGQEAJwEABIWXdUWAl3VFiBMAAIgTAAC8AgAABQAAAHgFAAB4BQAAAAABAHgFeAVUAFQAAAAAAAkBYmQ7OwcLOkUAABIAHf0EhgIEhgcEhggEhgkEhgoEhikEhnwEhn0Ehv4ChAsChA4ChA8ChBQChBUChBYChBcChBkChBoChAABAAEBAAUBAAYBABABAhEBAhIBAhMBAhwBAG4YBwWFl3VFgJd1RYgTAACIEwAAvAIAAAUAAACkAQAAeAUAAHgFAAAAAAEAeAV4BVQAVAAAAAAAAAABAAgBCzpiZDs7AFZpcnR1YWwgV2FsawAAAAAAAAAAAAAAAEYAACIAB/0EhgAEhgUEhgEChAIBAAMBAAQBAAaFl3VFiBMAAJWldUUBAAAaAWL9"
+  "walk_fit_b64": "DiBECM8CAAAuRklU15RAAAAAAAYDBIwEBIYBAoQCAoQFAoQAAQAAziFCzYCXdUUBACMSAAAEQQAAFwAH/QSGAwSMAgKEBAKEBQKEAAECGQEAAYCXdUXOIULNAQAjEigHAAVHAAAMAAMAAQABAQADGAcHCzpWaXJ0dWFsIFdhbGsAAAAAAAAAAAAAAABCAAAVAAT9BIYAAQABAQAEAQICgJd1RQAAAEMAABQADP0EhgUEhkkEhk4EhgYChAIChAcChAkCgyEChAMBAgQBAgoBAgOAl3VFAAAAAG0FAABUCwAAbQVUC1QAyAABAGA7/wOBl3VFjAAAAG0FAABUCwAAbQVUC1QAyAABAGE7/wOCl3VFGAEAAG0FAABUCwAAbQVUC1QAyAABAGI7/wODl3VFpAEAAG0FAABVCwAAbQVVC1QAyAABAGM7/wOEl3VFMAIAAG0FAABVCwAAbQVVC1QAyAABAGQ7/wKFl3VFAAQARAAAEwAZ/QSGAgSGBwSGCASGCQSGCgSGbgSGbwSG/gKECwKEDQKEDgKEEwKEFAKEFQKEFgKEAAEAAQEADwECEAECEQECEgECGAEAGQEAJwEABIWXdUWAl3VFiBMAAIgTAAC8AgAABQAAAHgFAAB4BQAAAAABAHgFeAVUAFQAAAAAAAkBYmQ7OwcLOkUAABIAHf0EhgIEhgcEhggEhgkEhgoEhikEhnwEhn0Ehv4ChAsChA4ChA8ChBQChBUChBYChBcChBkChBoChAABAAEBAAUBAAYBABABAhEBAhIBAhMBAhwBAG4YBwWFl3VFgJd1RYgTAACIEwAAvAIAAAUAAACkAQAAeAUAAHgFAAAAAAEAeAV4BVQAVAAAAAAAAAABAAgBCzpiZDs7AFZpcnR1YWwgV2FsawAAAAAAAAAAAAAAAEYAACIAB/0EhgAEhgUEhgEChAIBAAMBAAQBAAaFl3VFiBMAAJWldUUBAAAaAWL9",
+  "structured_workouts": [
+    {
+      "duration_min": 40,
+      "intensity": "easy",
+      "target_kcal": null,
+      "expected": {
+        "name": "Easy Endurance 40m",
+        "intensity": "easy",
+        "duration_s": 2400,
+        "target_kcal": 393,
+        "est_kcal": 393,
+        "avg_target_watts": 143,
+        "est_if": 0.63,
+        "est_tss": 26.5,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up 1",
+            "kind": "warmup",
+            "duration_s": 165,
+            "target_pct_ftp": 0.5,
+            "target_watts": 115,
+            "target_cadence_rpm": 82,
+            "target_level": 14,
+            "est_kcal": 22.5
+          },
+          {
+            "name": "Warm-Up 2",
+            "kind": "warmup",
+            "duration_s": 165,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 86,
+            "target_level": 15,
+            "est_kcal": 25.5
+          },
+          {
+            "name": "Endurance 1/2",
+            "kind": "steady",
+            "duration_s": 885,
+            "target_pct_ftp": 0.64,
+            "target_watts": 147,
+            "target_cadence_rpm": 84,
+            "target_level": 16,
+            "est_kcal": 148.9
+          },
+          {
+            "name": "Endurance 2/2",
+            "kind": "steady",
+            "duration_s": 885,
+            "target_pct_ftp": 0.68,
+            "target_watts": 156,
+            "target_cadence_rpm": 90,
+            "target_level": 16,
+            "est_kcal": 157.0
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 300,
+            "target_pct_ftp": 0.48,
+            "target_watts": 110,
+            "target_cadence_rpm": 76,
+            "target_level": 14,
+            "est_kcal": 39.5
+          }
+        ]
+      }
+    },
+    {
+      "duration_min": 45,
+      "intensity": "moderate",
+      "target_kcal": 550,
+      "expected": {
+        "name": "Tempo Builder 45m",
+        "intensity": "moderate",
+        "duration_s": 2700,
+        "target_kcal": 550,
+        "est_kcal": 550,
+        "avg_target_watts": 183,
+        "est_if": 0.84,
+        "est_tss": 53.4,
+        "note": "Scaled routine to match ~550 kcal target.",
+        "steps": [
+          {
+            "name": "Warm-Up 1",
+            "kind": "warmup",
+            "duration_s": 195,
+            "target_pct_ftp": 0.575,
+            "target_watts": 132,
+            "target_cadence_rpm": 84,
+            "target_level": 15,
+            "est_kcal": 29.9
+          },
+          {
+            "name": "Warm-Up 2",
+            "kind": "warmup",
+            "duration_s": 195,
+            "target_pct_ftp": 0.69,
+            "target_watts": 159,
+            "target_cadence_rpm": 90,
+            "target_level": 16,
+            "est_kcal": 35.0
+          },
+          {
+            "name": "Tempo 1/4",
+            "kind": "work",
+            "duration_s": 360,
+            "target_pct_ftp": 0.95,
+            "target_watts": 218,
+            "target_cadence_rpm": 88,
+            "target_level": 20,
+            "est_kcal": 86.1
+          },
+          {
+            "name": "Easy Spin 1/3",
+            "kind": "recovery",
+            "duration_s": 135,
+            "target_pct_ftp": 0.639,
+            "target_watts": 147,
+            "target_cadence_rpm": 82,
+            "target_level": 16,
+            "est_kcal": 22.7
+          },
+          {
+            "name": "Tempo 2/4",
+            "kind": "work",
+            "duration_s": 360,
+            "target_pct_ftp": 0.95,
+            "target_watts": 218,
+            "target_cadence_rpm": 88,
+            "target_level": 20,
+            "est_kcal": 86.1
+          },
+          {
+            "name": "Easy Spin 2/3",
+            "kind": "recovery",
+            "duration_s": 135,
+            "target_pct_ftp": 0.639,
+            "target_watts": 147,
+            "target_cadence_rpm": 82,
+            "target_level": 16,
+            "est_kcal": 22.7
+          },
+          {
+            "name": "Tempo 3/4",
+            "kind": "work",
+            "duration_s": 360,
+            "target_pct_ftp": 0.95,
+            "target_watts": 218,
+            "target_cadence_rpm": 88,
+            "target_level": 20,
+            "est_kcal": 86.1
+          },
+          {
+            "name": "Easy Spin 3/3",
+            "kind": "recovery",
+            "duration_s": 135,
+            "target_pct_ftp": 0.639,
+            "target_watts": 147,
+            "target_cadence_rpm": 82,
+            "target_level": 16,
+            "est_kcal": 22.7
+          },
+          {
+            "name": "Tempo 4/4",
+            "kind": "work",
+            "duration_s": 360,
+            "target_pct_ftp": 0.95,
+            "target_watts": 218,
+            "target_cadence_rpm": 88,
+            "target_level": 20,
+            "est_kcal": 86.1
+          },
+          {
+            "name": "Final Cruise",
+            "kind": "steady",
+            "duration_s": 135,
+            "target_pct_ftp": 0.746,
+            "target_watts": 172,
+            "target_cadence_rpm": 85,
+            "target_level": 17,
+            "est_kcal": 26.0
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 330,
+            "target_pct_ftp": 0.523,
+            "target_watts": 120,
+            "target_cadence_rpm": 76,
+            "target_level": 14,
+            "est_kcal": 46.7
+          }
+        ]
+      }
+    },
+    {
+      "duration_min": 35,
+      "intensity": "hard",
+      "target_kcal": null,
+      "expected": {
+        "name": "Sweet Spot & Threshold 35m",
+        "intensity": "hard",
+        "duration_s": 2100,
+        "target_kcal": 405,
+        "est_kcal": 405,
+        "avg_target_watts": 172,
+        "est_if": 0.8,
+        "est_tss": 37.7,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up 1",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.55,
+            "target_watts": 127,
+            "target_cadence_rpm": 85,
+            "target_level": 14,
+            "est_kcal": 22.1
+          },
+          {
+            "name": "Warm-Up 2",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.7,
+            "target_watts": 161,
+            "target_cadence_rpm": 92,
+            "target_level": 17,
+            "est_kcal": 27.3
+          },
+          {
+            "name": "Threshold 1/3",
+            "kind": "work",
+            "duration_s": 370,
+            "target_pct_ftp": 0.9,
+            "target_watts": 207,
+            "target_cadence_rpm": 90,
+            "target_level": 19,
+            "est_kcal": 84.3
+          },
+          {
+            "name": "Recovery 1/2",
+            "kind": "recovery",
+            "duration_s": 150,
+            "target_pct_ftp": 0.54,
+            "target_watts": 124,
+            "target_cadence_rpm": 78,
+            "target_level": 14,
+            "est_kcal": 21.8
+          },
+          {
+            "name": "Threshold 2/3",
+            "kind": "work",
+            "duration_s": 370,
+            "target_pct_ftp": 0.94,
+            "target_watts": 216,
+            "target_cadence_rpm": 90,
+            "target_level": 20,
+            "est_kcal": 87.7
+          },
+          {
+            "name": "Recovery 2/2",
+            "kind": "recovery",
+            "duration_s": 150,
+            "target_pct_ftp": 0.54,
+            "target_watts": 124,
+            "target_cadence_rpm": 78,
+            "target_level": 14,
+            "est_kcal": 21.8
+          },
+          {
+            "name": "Threshold 3/3",
+            "kind": "work",
+            "duration_s": 370,
+            "target_pct_ftp": 0.9,
+            "target_watts": 207,
+            "target_cadence_rpm": 90,
+            "target_level": 19,
+            "est_kcal": 84.3
+          },
+          {
+            "name": "Steady Flush",
+            "kind": "steady",
+            "duration_s": 150,
+            "target_pct_ftp": 0.6,
+            "target_watts": 138,
+            "target_cadence_rpm": 82,
+            "target_level": 15,
+            "est_kcal": 23.9
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 240,
+            "target_pct_ftp": 0.48,
+            "target_watts": 110,
+            "target_cadence_rpm": 75,
+            "target_level": 14,
+            "est_kcal": 31.6
+          }
+        ]
+      }
+    },
+    {
+      "duration_min": 30,
+      "intensity": "intervals",
+      "target_kcal": 420,
+      "expected": {
+        "name": "VO2 Intervals 30m",
+        "intensity": "intervals",
+        "duration_s": 1800,
+        "target_kcal": 420,
+        "est_kcal": 380,
+        "avg_target_watts": 190,
+        "est_if": 0.97,
+        "est_tss": 46.6,
+        "note": "Capped safely at max intensity (~380 kcal). Extend time to ~33 min to hit 420 kcal.",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 132,
+            "target_pct_ftp": 0.619,
+            "target_watts": 142,
+            "target_cadence_rpm": 85,
+            "target_level": 15,
+            "est_kcal": 21.6
+          },
+          {
+            "name": "Opener Spin",
+            "kind": "warmup",
+            "duration_s": 108,
+            "target_pct_ftp": 0.85,
+            "target_watts": 196,
+            "target_cadence_rpm": 95,
+            "target_level": 19,
+            "est_kcal": 23.4
+          },
+          {
+            "name": "Interval 1/6",
+            "kind": "work",
+            "duration_s": 112,
+            "target_pct_ftp": 1.22,
+            "target_watts": 281,
+            "target_cadence_rpm": 96,
+            "target_level": 24,
+            "est_kcal": 33.7
+          },
+          {
+            "name": "Recovery 1/6",
+            "kind": "recovery",
+            "duration_s": 112,
+            "target_pct_ftp": 0.575,
+            "target_watts": 132,
+            "target_cadence_rpm": 76,
+            "target_level": 15,
+            "est_kcal": 17.2
+          },
+          {
+            "name": "Interval 2/6",
+            "kind": "work",
+            "duration_s": 112,
+            "target_pct_ftp": 1.22,
+            "target_watts": 281,
+            "target_cadence_rpm": 96,
+            "target_level": 24,
+            "est_kcal": 33.7
+          },
+          {
+            "name": "Recovery 2/6",
+            "kind": "recovery",
+            "duration_s": 112,
+            "target_pct_ftp": 0.575,
+            "target_watts": 132,
+            "target_cadence_rpm": 76,
+            "target_level": 15,
+            "est_kcal": 17.2
+          },
+          {
+            "name": "Interval 3/6",
+            "kind": "work",
+            "duration_s": 112,
+            "target_pct_ftp": 1.22,
+            "target_watts": 281,
+            "target_cadence_rpm": 96,
+            "target_level": 24,
+            "est_kcal": 33.7
+          },
+          {
+            "name": "Recovery 3/6",
+            "kind": "recovery",
+            "duration_s": 112,
+            "target_pct_ftp": 0.575,
+            "target_watts": 132,
+            "target_cadence_rpm": 76,
+            "target_level": 15,
+            "est_kcal": 17.2
+          },
+          {
+            "name": "Interval 4/6",
+            "kind": "work",
+            "duration_s": 112,
+            "target_pct_ftp": 1.22,
+            "target_watts": 281,
+            "target_cadence_rpm": 96,
+            "target_level": 24,
+            "est_kcal": 33.7
+          },
+          {
+            "name": "Recovery 4/6",
+            "kind": "recovery",
+            "duration_s": 112,
+            "target_pct_ftp": 0.575,
+            "target_watts": 132,
+            "target_cadence_rpm": 76,
+            "target_level": 15,
+            "est_kcal": 17.2
+          },
+          {
+            "name": "Interval 5/6",
+            "kind": "work",
+            "duration_s": 112,
+            "target_pct_ftp": 1.22,
+            "target_watts": 281,
+            "target_cadence_rpm": 96,
+            "target_level": 24,
+            "est_kcal": 33.7
+          },
+          {
+            "name": "Recovery 5/6",
+            "kind": "recovery",
+            "duration_s": 112,
+            "target_pct_ftp": 0.575,
+            "target_watts": 132,
+            "target_cadence_rpm": 76,
+            "target_level": 15,
+            "est_kcal": 17.2
+          },
+          {
+            "name": "Interval 6/6",
+            "kind": "work",
+            "duration_s": 112,
+            "target_pct_ftp": 1.22,
+            "target_watts": 281,
+            "target_cadence_rpm": 96,
+            "target_level": 24,
+            "est_kcal": 33.7
+          },
+          {
+            "name": "Recovery 6/6",
+            "kind": "recovery",
+            "duration_s": 112,
+            "target_pct_ftp": 0.575,
+            "target_watts": 132,
+            "target_cadence_rpm": 76,
+            "target_level": 15,
+            "est_kcal": 17.2
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 216,
+            "target_pct_ftp": 0.508,
+            "target_watts": 117,
+            "target_cadence_rpm": 74,
+            "target_level": 14,
+            "est_kcal": 29.8
+          }
+        ]
+      }
+    },
+    {
+      "duration_min": 20,
+      "intensity": "easy",
+      "target_kcal": 900,
+      "expected": {
+        "name": "Easy Endurance 20m",
+        "intensity": "easy",
+        "duration_s": 1200,
+        "target_kcal": 900,
+        "est_kcal": 237,
+        "avg_target_watts": 176,
+        "est_if": 0.8,
+        "est_tss": 21.1,
+        "note": "Capped safely at max intensity (~237 kcal). Extend time to ~76 min to hit 900 kcal.",
+        "steps": [
+          {
+            "name": "Warm-Up 1",
+            "kind": "warmup",
+            "duration_s": 90,
+            "target_pct_ftp": 0.552,
+            "target_watts": 127,
+            "target_cadence_rpm": 82,
+            "target_level": 15,
+            "est_kcal": 13.3
+          },
+          {
+            "name": "Warm-Up 2",
+            "kind": "warmup",
+            "duration_s": 90,
+            "target_pct_ftp": 0.641,
+            "target_watts": 147,
+            "target_cadence_rpm": 86,
+            "target_level": 16,
+            "est_kcal": 15.2
+          },
+          {
+            "name": "Steady Z2 Spin",
+            "kind": "steady",
+            "duration_s": 870,
+            "target_pct_ftp": 0.845,
+            "target_watts": 194,
+            "target_cadence_rpm": 86,
+            "target_level": 19,
+            "est_kcal": 187.2
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 150,
+            "target_pct_ftp": 0.53,
+            "target_watts": 122,
+            "target_cadence_rpm": 76,
+            "target_level": 14,
+            "est_kcal": 21.5
+          }
+        ]
+      }
+    }
+  ],
+  "rowing_workouts": [
+    {
+      "duration_min": 20,
+      "intensity": "easy",
+      "target_kcal": null,
+      "expected": {
+        "name": "Easy Row 20m",
+        "intensity": "easy",
+        "duration_s": 1200,
+        "target_kcal": 99,
+        "est_kcal": 99,
+        "avg_target_watts": 58,
+        "est_if": 0.74,
+        "est_tss": 18.1,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 180,
+            "target_pct_ftp": 0.65,
+            "target_watts": 52,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 13.8,
+            "target_split_500m_s": 188.8
+          },
+          {
+            "name": "Steady Z2 Row",
+            "kind": "steady",
+            "duration_s": 870,
+            "target_pct_ftp": 0.76,
+            "target_watts": 61,
+            "target_cadence_rpm": 21,
+            "target_level": 3,
+            "est_kcal": 75.2,
+            "target_split_500m_s": 179.0
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 150,
+            "target_pct_ftp": 0.55,
+            "target_watts": 44,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 10.3,
+            "target_split_500m_s": 199.6
+          }
+        ]
+      }
+    },
+    {
+      "duration_min": 25,
+      "intensity": "moderate",
+      "target_kcal": null,
+      "expected": {
+        "name": "Tempo Row 25m",
+        "intensity": "moderate",
+        "duration_s": 1500,
+        "target_kcal": 137,
+        "est_kcal": 137,
+        "avg_target_watts": 66,
+        "est_if": 0.86,
+        "est_tss": 31.0,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 210,
+            "target_pct_ftp": 0.68,
+            "target_watts": 54,
+            "target_cadence_rpm": 20,
+            "target_level": 2,
+            "est_kcal": 16.6,
+            "target_split_500m_s": 186.4
+          },
+          {
+            "name": "Tempo 1/3",
+            "kind": "work",
+            "duration_s": 265,
+            "target_pct_ftp": 0.98,
+            "target_watts": 78,
+            "target_cadence_rpm": 24,
+            "target_level": 5,
+            "est_kcal": 27.7,
+            "target_split_500m_s": 164.9
+          },
+          {
+            "name": "Easy Paddle 1/2",
+            "kind": "recovery",
+            "duration_s": 105,
+            "target_pct_ftp": 0.66,
+            "target_watts": 53,
+            "target_cadence_rpm": 19,
+            "target_level": 1,
+            "est_kcal": 8.2,
+            "target_split_500m_s": 187.6
+          },
+          {
+            "name": "Tempo 2/3",
+            "kind": "work",
+            "duration_s": 265,
+            "target_pct_ftp": 0.98,
+            "target_watts": 78,
+            "target_cadence_rpm": 24,
+            "target_level": 5,
+            "est_kcal": 27.7,
+            "target_split_500m_s": 164.9
+          },
+          {
+            "name": "Easy Paddle 2/2",
+            "kind": "recovery",
+            "duration_s": 105,
+            "target_pct_ftp": 0.66,
+            "target_watts": 53,
+            "target_cadence_rpm": 19,
+            "target_level": 1,
+            "est_kcal": 8.2,
+            "target_split_500m_s": 187.6
+          },
+          {
+            "name": "Tempo 3/3",
+            "kind": "work",
+            "duration_s": 265,
+            "target_pct_ftp": 0.98,
+            "target_watts": 78,
+            "target_cadence_rpm": 24,
+            "target_level": 5,
+            "est_kcal": 27.7,
+            "target_split_500m_s": 164.9
+          },
+          {
+            "name": "Cruise Finish",
+            "kind": "steady",
+            "duration_s": 105,
+            "target_pct_ftp": 0.74,
+            "target_watts": 59,
+            "target_cadence_rpm": 21,
+            "target_level": 2,
+            "est_kcal": 8.9,
+            "target_split_500m_s": 181.0
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 180,
+            "target_pct_ftp": 0.56,
+            "target_watts": 45,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 12.5,
+            "target_split_500m_s": 198.1
+          }
+        ]
+      }
+    },
+    {
+      "duration_min": 30,
+      "intensity": "hard",
+      "target_kcal": null,
+      "expected": {
+        "name": "Power Threshold Row 30m",
+        "intensity": "hard",
+        "duration_s": 1800,
+        "target_kcal": 177,
+        "est_kcal": 177,
+        "avg_target_watts": 72,
+        "est_if": 0.99,
+        "est_tss": 48.8,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 240,
+            "target_pct_ftp": 0.7,
+            "target_watts": 56,
+            "target_cadence_rpm": 21,
+            "target_level": 2,
+            "est_kcal": 19.5,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Power 1/3",
+            "kind": "work",
+            "duration_s": 315,
+            "target_pct_ftp": 1.12,
+            "target_watts": 90,
+            "target_cadence_rpm": 26,
+            "target_level": 7,
+            "est_kcal": 36.9,
+            "target_split_500m_s": 157.3
+          },
+          {
+            "name": "Recovery 1/2",
+            "kind": "recovery",
+            "duration_s": 135,
+            "target_pct_ftp": 0.62,
+            "target_watts": 50,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 10.1,
+            "target_split_500m_s": 191.3
+          },
+          {
+            "name": "Power 2/3",
+            "kind": "work",
+            "duration_s": 315,
+            "target_pct_ftp": 1.18,
+            "target_watts": 94,
+            "target_cadence_rpm": 26,
+            "target_level": 8,
+            "est_kcal": 38.3,
+            "target_split_500m_s": 155.0
+          },
+          {
+            "name": "Recovery 2/2",
+            "kind": "recovery",
+            "duration_s": 135,
+            "target_pct_ftp": 0.62,
+            "target_watts": 50,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 10.1,
+            "target_split_500m_s": 191.3
+          },
+          {
+            "name": "Power 3/3",
+            "kind": "work",
+            "duration_s": 315,
+            "target_pct_ftp": 1.12,
+            "target_watts": 90,
+            "target_cadence_rpm": 26,
+            "target_level": 7,
+            "est_kcal": 36.9,
+            "target_split_500m_s": 157.3
+          },
+          {
+            "name": "Steady Flush",
+            "kind": "steady",
+            "duration_s": 135,
+            "target_pct_ftp": 0.7,
+            "target_watts": 56,
+            "target_cadence_rpm": 20,
+            "target_level": 2,
+            "est_kcal": 11.0,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 210,
+            "target_pct_ftp": 0.55,
+            "target_watts": 44,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 14.4,
+            "target_split_500m_s": 199.6
+          }
+        ]
+      }
+    },
+    {
+      "duration_min": 15,
+      "intensity": "intervals",
+      "target_kcal": 250,
+      "expected": {
+        "name": "Row Sprints 15m",
+        "intensity": "intervals",
+        "duration_s": 900,
+        "target_kcal": 250,
+        "est_kcal": 95,
+        "avg_target_watts": 79,
+        "est_if": 1.15,
+        "est_tss": 33.1,
+        "note": "Capped safely at max effort (~95 kcal). Extend time to ~40 min to hit 250 kcal.",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 90,
+            "target_pct_ftp": 0.764,
+            "target_watts": 61,
+            "target_cadence_rpm": 20,
+            "target_level": 3,
+            "est_kcal": 7.8,
+            "target_split_500m_s": 179.0
+          },
+          {
+            "name": "Power Opener",
+            "kind": "warmup",
+            "duration_s": 60,
+            "target_pct_ftp": 0.95,
+            "target_watts": 76,
+            "target_cadence_rpm": 25,
+            "target_level": 5,
+            "est_kcal": 6.1,
+            "target_split_500m_s": 166.4
+          },
+          {
+            "name": "Sprint 1/5",
+            "kind": "work",
+            "duration_s": 57,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.7,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 1/5",
+            "kind": "recovery",
+            "duration_s": 69,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.6,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 2/5",
+            "kind": "work",
+            "duration_s": 57,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.7,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 2/5",
+            "kind": "recovery",
+            "duration_s": 69,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.6,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 3/5",
+            "kind": "work",
+            "duration_s": 57,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.7,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 3/5",
+            "kind": "recovery",
+            "duration_s": 69,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.6,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 4/5",
+            "kind": "work",
+            "duration_s": 57,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.7,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 4/5",
+            "kind": "recovery",
+            "duration_s": 69,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.6,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 5/5",
+            "kind": "work",
+            "duration_s": 57,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.7,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 5/5",
+            "kind": "recovery",
+            "duration_s": 69,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.6,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 120,
+            "target_pct_ftp": 0.625,
+            "target_watts": 50,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 9.0,
+            "target_split_500m_s": 191.3
+          }
+        ]
+      }
+    },
+    {
+      "duration_min": 20,
+      "intensity": "intervals",
+      "target_kcal": 600,
+      "expected": {
+        "name": "Row Sprints 20m",
+        "intensity": "intervals",
+        "duration_s": 1200,
+        "target_kcal": 600,
+        "est_kcal": 127,
+        "avg_target_watts": 79,
+        "est_if": 1.16,
+        "est_tss": 45.0,
+        "note": "Capped safely at max effort (~127 kcal). Extend time to ~95 min to hit 600 kcal.",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 108,
+            "target_pct_ftp": 0.764,
+            "target_watts": 61,
+            "target_cadence_rpm": 20,
+            "target_level": 3,
+            "est_kcal": 9.3,
+            "target_split_500m_s": 179.0
+          },
+          {
+            "name": "Power Opener",
+            "kind": "warmup",
+            "duration_s": 72,
+            "target_pct_ftp": 0.95,
+            "target_watts": 76,
+            "target_cadence_rpm": 25,
+            "target_level": 5,
+            "est_kcal": 7.4,
+            "target_split_500m_s": 166.4
+          },
+          {
+            "name": "Sprint 1/7",
+            "kind": "work",
+            "duration_s": 56,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.6,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 1/7",
+            "kind": "recovery",
+            "duration_s": 68,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.5,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 2/7",
+            "kind": "work",
+            "duration_s": 56,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.6,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 2/7",
+            "kind": "recovery",
+            "duration_s": 68,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.5,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 3/7",
+            "kind": "work",
+            "duration_s": 56,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.6,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 3/7",
+            "kind": "recovery",
+            "duration_s": 68,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.5,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 4/7",
+            "kind": "work",
+            "duration_s": 56,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.6,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 4/7",
+            "kind": "recovery",
+            "duration_s": 68,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.5,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 5/7",
+            "kind": "work",
+            "duration_s": 56,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.6,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 5/7",
+            "kind": "recovery",
+            "duration_s": 68,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.5,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 6/7",
+            "kind": "work",
+            "duration_s": 56,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.6,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 6/7",
+            "kind": "recovery",
+            "duration_s": 68,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.5,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Sprint 7/7",
+            "kind": "work",
+            "duration_s": 56,
+            "target_pct_ftp": 1.55,
+            "target_watts": 124,
+            "target_cadence_rpm": 30,
+            "target_level": 12,
+            "est_kcal": 8.6,
+            "target_split_500m_s": 141.3
+          },
+          {
+            "name": "Paddle 7/7",
+            "kind": "recovery",
+            "duration_s": 68,
+            "target_pct_ftp": 0.697,
+            "target_watts": 56,
+            "target_cadence_rpm": 18,
+            "target_level": 2,
+            "est_kcal": 5.5,
+            "target_split_500m_s": 184.2
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 152,
+            "target_pct_ftp": 0.625,
+            "target_watts": 50,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 11.4,
+            "target_split_500m_s": 191.3
+          }
+        ]
+      }
+    }
+  ],
+  "playful_workouts": [
+    {
+      "kind": "bike",
+      "duration_min": 35,
+      "intensity": "hard",
+      "target_kcal": null,
+      "style": "pyramid",
+      "expected": {
+        "name": "Pyramid Ride 35m",
+        "intensity": "hard",
+        "duration_s": 2100,
+        "target_kcal": 402,
+        "est_kcal": 402,
+        "avg_target_watts": 170,
+        "est_if": 0.8,
+        "est_tss": 37.7,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up 1",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.52,
+            "target_watts": 120,
+            "target_cadence_rpm": 84,
+            "target_level": 14,
+            "est_kcal": 21.1
+          },
+          {
+            "name": "Warm-Up 2",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.66,
+            "target_watts": 152,
+            "target_cadence_rpm": 90,
+            "target_level": 16,
+            "est_kcal": 25.9
+          },
+          {
+            "name": "Step 1 Up",
+            "kind": "steady",
+            "duration_s": 190,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 84,
+            "target_level": 15,
+            "est_kcal": 29.4
+          },
+          {
+            "name": "Step 2 Up",
+            "kind": "work",
+            "duration_s": 228,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 88,
+            "target_level": 18,
+            "est_kcal": 45.7
+          },
+          {
+            "name": "Step 3 Up",
+            "kind": "work",
+            "duration_s": 266,
+            "target_pct_ftp": 0.92,
+            "target_watts": 212,
+            "target_cadence_rpm": 92,
+            "target_level": 20,
+            "est_kcal": 61.8
+          },
+          {
+            "name": "Peak!",
+            "kind": "work",
+            "duration_s": 190,
+            "target_pct_ftp": 1.04,
+            "target_watts": 239,
+            "target_cadence_rpm": 96,
+            "target_level": 21,
+            "est_kcal": 49.4
+          },
+          {
+            "name": "Step 3 Down",
+            "kind": "work",
+            "duration_s": 266,
+            "target_pct_ftp": 0.92,
+            "target_watts": 212,
+            "target_cadence_rpm": 90,
+            "target_level": 20,
+            "est_kcal": 61.8
+          },
+          {
+            "name": "Step 2 Down",
+            "kind": "steady",
+            "duration_s": 228,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 86,
+            "target_level": 18,
+            "est_kcal": 45.7
+          },
+          {
+            "name": "Step 1 Down",
+            "kind": "recovery",
+            "duration_s": 190,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 82,
+            "target_level": 15,
+            "est_kcal": 29.4
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 242,
+            "target_pct_ftp": 0.48,
+            "target_watts": 110,
+            "target_cadence_rpm": 76,
+            "target_level": 14,
+            "est_kcal": 31.8
+          }
+        ]
+      }
+    },
+    {
+      "kind": "row",
+      "duration_min": 25,
+      "intensity": "moderate",
+      "target_kcal": null,
+      "style": "pyramid",
+      "expected": {
+        "name": "Pyramid Row 25m",
+        "intensity": "moderate",
+        "duration_s": 1500,
+        "target_kcal": 133,
+        "est_kcal": 133,
+        "avg_target_watts": 63,
+        "est_if": 0.85,
+        "est_tss": 30.1,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 210,
+            "target_pct_ftp": 0.65,
+            "target_watts": 52,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 16.1,
+            "target_split_500m_s": 188.8
+          },
+          {
+            "name": "Step 1 Up",
+            "kind": "steady",
+            "duration_s": 135,
+            "target_pct_ftp": 0.64,
+            "target_watts": 51,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 10.2,
+            "target_split_500m_s": 190.0
+          },
+          {
+            "name": "Step 2 Up",
+            "kind": "work",
+            "duration_s": 162,
+            "target_pct_ftp": 0.8,
+            "target_watts": 64,
+            "target_cadence_rpm": 23,
+            "target_level": 3,
+            "est_kcal": 14.5,
+            "target_split_500m_s": 176.2
+          },
+          {
+            "name": "Step 3 Up",
+            "kind": "work",
+            "duration_s": 190,
+            "target_pct_ftp": 0.96,
+            "target_watts": 77,
+            "target_cadence_rpm": 26,
+            "target_level": 5,
+            "est_kcal": 19.6,
+            "target_split_500m_s": 165.7
+          },
+          {
+            "name": "Peak!",
+            "kind": "work",
+            "duration_s": 135,
+            "target_pct_ftp": 1.1,
+            "target_watts": 88,
+            "target_cadence_rpm": 29,
+            "target_level": 7,
+            "est_kcal": 15.5,
+            "target_split_500m_s": 158.4
+          },
+          {
+            "name": "Step 3 Down",
+            "kind": "work",
+            "duration_s": 190,
+            "target_pct_ftp": 0.96,
+            "target_watts": 77,
+            "target_cadence_rpm": 25,
+            "target_level": 5,
+            "est_kcal": 19.6,
+            "target_split_500m_s": 165.7
+          },
+          {
+            "name": "Step 2 Down",
+            "kind": "steady",
+            "duration_s": 162,
+            "target_pct_ftp": 0.8,
+            "target_watts": 64,
+            "target_cadence_rpm": 22,
+            "target_level": 3,
+            "est_kcal": 14.5,
+            "target_split_500m_s": 176.2
+          },
+          {
+            "name": "Step 1 Down",
+            "kind": "recovery",
+            "duration_s": 135,
+            "target_pct_ftp": 0.64,
+            "target_watts": 51,
+            "target_cadence_rpm": 19,
+            "target_level": 1,
+            "est_kcal": 10.2,
+            "target_split_500m_s": 190.0
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 181,
+            "target_pct_ftp": 0.55,
+            "target_watts": 44,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 12.4,
+            "target_split_500m_s": 199.6
+          }
+        ]
+      }
+    },
+    {
+      "kind": "bike",
+      "duration_min": 35,
+      "intensity": "hard",
+      "target_kcal": null,
+      "style": "ramps",
+      "expected": {
+        "name": "Rolling Ramps 35m",
+        "intensity": "hard",
+        "duration_s": 2100,
+        "target_kcal": 382,
+        "est_kcal": 382,
+        "avg_target_watts": 161,
+        "est_if": 0.77,
+        "est_tss": 34.2,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up 1",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.52,
+            "target_watts": 120,
+            "target_cadence_rpm": 84,
+            "target_level": 14,
+            "est_kcal": 21.1
+          },
+          {
+            "name": "Warm-Up 2",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.66,
+            "target_watts": 152,
+            "target_cadence_rpm": 90,
+            "target_level": 16,
+            "est_kcal": 25.9
+          },
+          {
+            "name": "Ramp 1/3 \u00b7 Base",
+            "kind": "steady",
+            "duration_s": 125,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 82,
+            "target_level": 15,
+            "est_kcal": 19.3
+          },
+          {
+            "name": "Ramp 1/3 \u00b7 Build",
+            "kind": "work",
+            "duration_s": 125,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 87,
+            "target_level": 18,
+            "est_kcal": 25.0
+          },
+          {
+            "name": "Ramp 1/3 \u00b7 Push",
+            "kind": "work",
+            "duration_s": 104,
+            "target_pct_ftp": 0.92,
+            "target_watts": 212,
+            "target_cadence_rpm": 92,
+            "target_level": 20,
+            "est_kcal": 24.2
+          },
+          {
+            "name": "Ramp 1/3 \u00b7 Summit",
+            "kind": "work",
+            "duration_s": 73,
+            "target_pct_ftp": 1.04,
+            "target_watts": 239,
+            "target_cadence_rpm": 96,
+            "target_level": 21,
+            "est_kcal": 19.0
+          },
+          {
+            "name": "Float 1/3",
+            "kind": "recovery",
+            "duration_s": 94,
+            "target_pct_ftp": 0.54,
+            "target_watts": 124,
+            "target_cadence_rpm": 78,
+            "target_level": 14,
+            "est_kcal": 13.7
+          },
+          {
+            "name": "Ramp 2/3 \u00b7 Base",
+            "kind": "steady",
+            "duration_s": 125,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 82,
+            "target_level": 15,
+            "est_kcal": 19.3
+          },
+          {
+            "name": "Ramp 2/3 \u00b7 Build",
+            "kind": "work",
+            "duration_s": 125,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 87,
+            "target_level": 18,
+            "est_kcal": 25.0
+          },
+          {
+            "name": "Ramp 2/3 \u00b7 Push",
+            "kind": "work",
+            "duration_s": 104,
+            "target_pct_ftp": 0.92,
+            "target_watts": 212,
+            "target_cadence_rpm": 92,
+            "target_level": 20,
+            "est_kcal": 24.2
+          },
+          {
+            "name": "Ramp 2/3 \u00b7 Summit",
+            "kind": "work",
+            "duration_s": 73,
+            "target_pct_ftp": 1.04,
+            "target_watts": 239,
+            "target_cadence_rpm": 96,
+            "target_level": 21,
+            "est_kcal": 19.0
+          },
+          {
+            "name": "Float 2/3",
+            "kind": "recovery",
+            "duration_s": 94,
+            "target_pct_ftp": 0.54,
+            "target_watts": 124,
+            "target_cadence_rpm": 78,
+            "target_level": 14,
+            "est_kcal": 13.7
+          },
+          {
+            "name": "Ramp 3/3 \u00b7 Base",
+            "kind": "steady",
+            "duration_s": 125,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 82,
+            "target_level": 15,
+            "est_kcal": 19.3
+          },
+          {
+            "name": "Ramp 3/3 \u00b7 Build",
+            "kind": "work",
+            "duration_s": 125,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 87,
+            "target_level": 18,
+            "est_kcal": 25.0
+          },
+          {
+            "name": "Ramp 3/3 \u00b7 Push",
+            "kind": "work",
+            "duration_s": 104,
+            "target_pct_ftp": 0.92,
+            "target_watts": 212,
+            "target_cadence_rpm": 92,
+            "target_level": 20,
+            "est_kcal": 24.2
+          },
+          {
+            "name": "Ramp 3/3 \u00b7 Summit",
+            "kind": "work",
+            "duration_s": 73,
+            "target_pct_ftp": 1.04,
+            "target_watts": 239,
+            "target_cadence_rpm": 96,
+            "target_level": 21,
+            "est_kcal": 19.0
+          },
+          {
+            "name": "Float 3/3",
+            "kind": "recovery",
+            "duration_s": 94,
+            "target_pct_ftp": 0.54,
+            "target_watts": 124,
+            "target_cadence_rpm": 78,
+            "target_level": 14,
+            "est_kcal": 13.7
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 237,
+            "target_pct_ftp": 0.48,
+            "target_watts": 110,
+            "target_cadence_rpm": 76,
+            "target_level": 14,
+            "est_kcal": 31.2
+          }
+        ]
+      }
+    },
+    {
+      "kind": "row",
+      "duration_min": 25,
+      "intensity": "moderate",
+      "target_kcal": null,
+      "style": "ramps",
+      "expected": {
+        "name": "Ladder Row 25m",
+        "intensity": "moderate",
+        "duration_s": 1500,
+        "target_kcal": 127,
+        "est_kcal": 127,
+        "avg_target_watts": 60,
+        "est_if": 0.81,
+        "est_tss": 27.5,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 210,
+            "target_pct_ftp": 0.65,
+            "target_watts": 52,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 16.1,
+            "target_split_500m_s": 188.8
+          },
+          {
+            "name": "Ladder 1/2 \u00b7 Base",
+            "kind": "steady",
+            "duration_s": 133,
+            "target_pct_ftp": 0.64,
+            "target_watts": 51,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 10.1,
+            "target_split_500m_s": 190.0
+          },
+          {
+            "name": "Ladder 1/2 \u00b7 Drive",
+            "kind": "work",
+            "duration_s": 133,
+            "target_pct_ftp": 0.8,
+            "target_watts": 64,
+            "target_cadence_rpm": 23,
+            "target_level": 3,
+            "est_kcal": 11.9,
+            "target_split_500m_s": 176.2
+          },
+          {
+            "name": "Ladder 1/2 \u00b7 Hard",
+            "kind": "work",
+            "duration_s": 111,
+            "target_pct_ftp": 0.96,
+            "target_watts": 77,
+            "target_cadence_rpm": 26,
+            "target_level": 5,
+            "est_kcal": 11.5,
+            "target_split_500m_s": 165.7
+          },
+          {
+            "name": "Ladder 1/2 \u00b7 Top",
+            "kind": "work",
+            "duration_s": 78,
+            "target_pct_ftp": 1.1,
+            "target_watts": 88,
+            "target_cadence_rpm": 29,
+            "target_level": 7,
+            "est_kcal": 9.0,
+            "target_split_500m_s": 158.4
+          },
+          {
+            "name": "Paddle 1/2",
+            "kind": "recovery",
+            "duration_s": 100,
+            "target_pct_ftp": 0.58,
+            "target_watts": 46,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 7.0,
+            "target_split_500m_s": 196.7
+          },
+          {
+            "name": "Ladder 2/2 \u00b7 Base",
+            "kind": "steady",
+            "duration_s": 133,
+            "target_pct_ftp": 0.64,
+            "target_watts": 51,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 10.1,
+            "target_split_500m_s": 190.0
+          },
+          {
+            "name": "Ladder 2/2 \u00b7 Drive",
+            "kind": "work",
+            "duration_s": 133,
+            "target_pct_ftp": 0.8,
+            "target_watts": 64,
+            "target_cadence_rpm": 23,
+            "target_level": 3,
+            "est_kcal": 11.9,
+            "target_split_500m_s": 176.2
+          },
+          {
+            "name": "Ladder 2/2 \u00b7 Hard",
+            "kind": "work",
+            "duration_s": 111,
+            "target_pct_ftp": 0.96,
+            "target_watts": 77,
+            "target_cadence_rpm": 26,
+            "target_level": 5,
+            "est_kcal": 11.5,
+            "target_split_500m_s": 165.7
+          },
+          {
+            "name": "Ladder 2/2 \u00b7 Top",
+            "kind": "work",
+            "duration_s": 78,
+            "target_pct_ftp": 1.1,
+            "target_watts": 88,
+            "target_cadence_rpm": 29,
+            "target_level": 7,
+            "est_kcal": 9.0,
+            "target_split_500m_s": 158.4
+          },
+          {
+            "name": "Paddle 2/2",
+            "kind": "recovery",
+            "duration_s": 100,
+            "target_pct_ftp": 0.58,
+            "target_watts": 46,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 7.0,
+            "target_split_500m_s": 196.7
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 180,
+            "target_pct_ftp": 0.55,
+            "target_watts": 44,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 12.3,
+            "target_split_500m_s": 199.6
+          }
+        ]
+      }
+    },
+    {
+      "kind": "bike",
+      "duration_min": 35,
+      "intensity": "hard",
+      "target_kcal": null,
+      "style": "surges",
+      "expected": {
+        "name": "Rolling Surges 35m",
+        "intensity": "hard",
+        "duration_s": 2100,
+        "target_kcal": 398,
+        "est_kcal": 398,
+        "avg_target_watts": 169,
+        "est_if": 0.79,
+        "est_tss": 36.5,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up 1",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.52,
+            "target_watts": 120,
+            "target_cadence_rpm": 84,
+            "target_level": 14,
+            "est_kcal": 21.1
+          },
+          {
+            "name": "Warm-Up 2",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.66,
+            "target_watts": 152,
+            "target_cadence_rpm": 90,
+            "target_level": 16,
+            "est_kcal": 25.9
+          },
+          {
+            "name": "Cruise Wave",
+            "kind": "steady",
+            "duration_s": 403,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 86,
+            "target_level": 18,
+            "est_kcal": 80.7
+          },
+          {
+            "name": "Quick Kick",
+            "kind": "work",
+            "duration_s": 131,
+            "target_pct_ftp": 1.04,
+            "target_watts": 239,
+            "target_cadence_rpm": 98,
+            "target_level": 21,
+            "est_kcal": 34.0
+          },
+          {
+            "name": "Float",
+            "kind": "recovery",
+            "duration_s": 181,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 80,
+            "target_level": 15,
+            "est_kcal": 28.0
+          },
+          {
+            "name": "Long Surge",
+            "kind": "work",
+            "duration_s": 272,
+            "target_pct_ftp": 0.92,
+            "target_watts": 212,
+            "target_cadence_rpm": 92,
+            "target_level": 20,
+            "est_kcal": 63.2
+          },
+          {
+            "name": "Easy Spin",
+            "kind": "recovery",
+            "duration_s": 171,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 79,
+            "target_level": 15,
+            "est_kcal": 26.4
+          },
+          {
+            "name": "Punch!",
+            "kind": "work",
+            "duration_s": 101,
+            "target_pct_ftp": 1.08,
+            "target_watts": 248,
+            "target_cadence_rpm": 100,
+            "target_level": 22,
+            "est_kcal": 27.2
+          },
+          {
+            "name": "Cruise Home",
+            "kind": "steady",
+            "duration_s": 302,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 85,
+            "target_level": 18,
+            "est_kcal": 60.5
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 239,
+            "target_pct_ftp": 0.48,
+            "target_watts": 110,
+            "target_cadence_rpm": 76,
+            "target_level": 14,
+            "est_kcal": 31.4
+          }
+        ]
+      }
+    },
+    {
+      "kind": "row",
+      "duration_min": 25,
+      "intensity": "moderate",
+      "target_kcal": null,
+      "style": "surges",
+      "expected": {
+        "name": "Power Play Row 25m",
+        "intensity": "moderate",
+        "duration_s": 1500,
+        "target_kcal": 132,
+        "est_kcal": 132,
+        "avg_target_watts": 62,
+        "est_if": 0.84,
+        "est_tss": 29.2,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 210,
+            "target_pct_ftp": 0.65,
+            "target_watts": 52,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 16.1,
+            "target_split_500m_s": 188.8
+          },
+          {
+            "name": "Cruise Row",
+            "kind": "steady",
+            "duration_s": 276,
+            "target_pct_ftp": 0.8,
+            "target_watts": 64,
+            "target_cadence_rpm": 22,
+            "target_level": 3,
+            "est_kcal": 24.7,
+            "target_split_500m_s": 176.2
+          },
+          {
+            "name": "Power 10s",
+            "kind": "work",
+            "duration_s": 92,
+            "target_pct_ftp": 1.1,
+            "target_watts": 88,
+            "target_cadence_rpm": 30,
+            "target_level": 7,
+            "est_kcal": 10.6,
+            "target_split_500m_s": 158.4
+          },
+          {
+            "name": "Loose Paddle",
+            "kind": "recovery",
+            "duration_s": 130,
+            "target_pct_ftp": 0.64,
+            "target_watts": 51,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 9.9,
+            "target_split_500m_s": 190.0
+          },
+          {
+            "name": "Long Drive",
+            "kind": "work",
+            "duration_s": 199,
+            "target_pct_ftp": 0.96,
+            "target_watts": 77,
+            "target_cadence_rpm": 26,
+            "target_level": 5,
+            "est_kcal": 20.6,
+            "target_split_500m_s": 165.7
+          },
+          {
+            "name": "Easy Glide",
+            "kind": "recovery",
+            "duration_s": 122,
+            "target_pct_ftp": 0.64,
+            "target_watts": 51,
+            "target_cadence_rpm": 19,
+            "target_level": 1,
+            "est_kcal": 9.2,
+            "target_split_500m_s": 190.0
+          },
+          {
+            "name": "Fast Burst",
+            "kind": "work",
+            "duration_s": 77,
+            "target_pct_ftp": 1.15,
+            "target_watts": 92,
+            "target_cadence_rpm": 31,
+            "target_level": 7,
+            "est_kcal": 9.2,
+            "target_split_500m_s": 156.1
+          },
+          {
+            "name": "Smooth Finish",
+            "kind": "steady",
+            "duration_s": 214,
+            "target_pct_ftp": 0.8,
+            "target_watts": 64,
+            "target_cadence_rpm": 22,
+            "target_level": 3,
+            "est_kcal": 19.2,
+            "target_split_500m_s": 176.2
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 180,
+            "target_pct_ftp": 0.55,
+            "target_watts": 44,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 12.3,
+            "target_split_500m_s": 199.6
+          }
+        ]
+      }
+    },
+    {
+      "kind": "bike",
+      "duration_min": 35,
+      "intensity": "hard",
+      "target_kcal": null,
+      "style": "mixed",
+      "expected": {
+        "name": "Playful Mix 35m",
+        "intensity": "hard",
+        "duration_s": 2100,
+        "target_kcal": 404,
+        "est_kcal": 404,
+        "avg_target_watts": 171,
+        "est_if": 0.81,
+        "est_tss": 38.1,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up 1",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.52,
+            "target_watts": 120,
+            "target_cadence_rpm": 84,
+            "target_level": 14,
+            "est_kcal": 21.1
+          },
+          {
+            "name": "Warm-Up 2",
+            "kind": "warmup",
+            "duration_s": 150,
+            "target_pct_ftp": 0.66,
+            "target_watts": 152,
+            "target_cadence_rpm": 90,
+            "target_level": 16,
+            "est_kcal": 25.9
+          },
+          {
+            "name": "Steady Opener",
+            "kind": "steady",
+            "duration_s": 287,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 85,
+            "target_level": 18,
+            "est_kcal": 57.5
+          },
+          {
+            "name": "Climb 1/3",
+            "kind": "steady",
+            "duration_s": 161,
+            "target_pct_ftp": 0.68,
+            "target_watts": 156,
+            "target_cadence_rpm": 83,
+            "target_level": 16,
+            "est_kcal": 28.6
+          },
+          {
+            "name": "Climb 2/3",
+            "kind": "work",
+            "duration_s": 161,
+            "target_pct_ftp": 0.92,
+            "target_watts": 212,
+            "target_cadence_rpm": 89,
+            "target_level": 20,
+            "est_kcal": 37.4
+          },
+          {
+            "name": "Summit!",
+            "kind": "work",
+            "duration_s": 126,
+            "target_pct_ftp": 1.04,
+            "target_watts": 239,
+            "target_cadence_rpm": 95,
+            "target_level": 21,
+            "est_kcal": 32.7
+          },
+          {
+            "name": "Breathe",
+            "kind": "recovery",
+            "duration_s": 152,
+            "target_pct_ftp": 0.54,
+            "target_watts": 124,
+            "target_cadence_rpm": 78,
+            "target_level": 14,
+            "est_kcal": 22.1
+          },
+          {
+            "name": "Surge 1",
+            "kind": "work",
+            "duration_s": 99,
+            "target_pct_ftp": 1.06,
+            "target_watts": 244,
+            "target_cadence_rpm": 98,
+            "target_level": 22,
+            "est_kcal": 26.2
+          },
+          {
+            "name": "Float",
+            "kind": "recovery",
+            "duration_s": 99,
+            "target_pct_ftp": 0.58,
+            "target_watts": 133,
+            "target_cadence_rpm": 80,
+            "target_level": 15,
+            "est_kcal": 15.3
+          },
+          {
+            "name": "Surge 2",
+            "kind": "work",
+            "duration_s": 134,
+            "target_pct_ftp": 0.92,
+            "target_watts": 212,
+            "target_cadence_rpm": 94,
+            "target_level": 20,
+            "est_kcal": 31.1
+          },
+          {
+            "name": "Mini-Peak",
+            "kind": "work",
+            "duration_s": 99,
+            "target_pct_ftp": 1.04,
+            "target_watts": 239,
+            "target_cadence_rpm": 97,
+            "target_level": 21,
+            "est_kcal": 25.7
+          },
+          {
+            "name": "Tempo Flush",
+            "kind": "steady",
+            "duration_s": 242,
+            "target_pct_ftp": 0.78,
+            "target_watts": 179,
+            "target_cadence_rpm": 86,
+            "target_level": 18,
+            "est_kcal": 48.5
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 240,
+            "target_pct_ftp": 0.48,
+            "target_watts": 110,
+            "target_cadence_rpm": 76,
+            "target_level": 14,
+            "est_kcal": 31.6
+          }
+        ]
+      }
+    },
+    {
+      "kind": "row",
+      "duration_min": 25,
+      "intensity": "moderate",
+      "target_kcal": null,
+      "style": "mixed",
+      "expected": {
+        "name": "Playful Mix Row 25m",
+        "intensity": "moderate",
+        "duration_s": 1500,
+        "target_kcal": 131,
+        "est_kcal": 131,
+        "avg_target_watts": 62,
+        "est_if": 0.84,
+        "est_tss": 29.2,
+        "note": "",
+        "steps": [
+          {
+            "name": "Warm-Up",
+            "kind": "warmup",
+            "duration_s": 210,
+            "target_pct_ftp": 0.65,
+            "target_watts": 52,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 16.1,
+            "target_split_500m_s": 188.8
+          },
+          {
+            "name": "Rhythm Opener",
+            "kind": "steady",
+            "duration_s": 203,
+            "target_pct_ftp": 0.8,
+            "target_watts": 64,
+            "target_cadence_rpm": 21,
+            "target_level": 3,
+            "est_kcal": 18.2,
+            "target_split_500m_s": 176.2
+          },
+          {
+            "name": "Ladder 1/3",
+            "kind": "steady",
+            "duration_s": 115,
+            "target_pct_ftp": 0.64,
+            "target_watts": 51,
+            "target_cadence_rpm": 20,
+            "target_level": 1,
+            "est_kcal": 8.7,
+            "target_split_500m_s": 190.0
+          },
+          {
+            "name": "Ladder 2/3",
+            "kind": "work",
+            "duration_s": 115,
+            "target_pct_ftp": 0.96,
+            "target_watts": 77,
+            "target_cadence_rpm": 25,
+            "target_level": 5,
+            "est_kcal": 11.9,
+            "target_split_500m_s": 165.7
+          },
+          {
+            "name": "Peak Pull!",
+            "kind": "work",
+            "duration_s": 95,
+            "target_pct_ftp": 1.1,
+            "target_watts": 88,
+            "target_cadence_rpm": 29,
+            "target_level": 7,
+            "est_kcal": 10.9,
+            "target_split_500m_s": 158.4
+          },
+          {
+            "name": "Catch Breath",
+            "kind": "recovery",
+            "duration_s": 115,
+            "target_pct_ftp": 0.59,
+            "target_watts": 47,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 8.2,
+            "target_split_500m_s": 195.3
+          },
+          {
+            "name": "Sprint Burst",
+            "kind": "work",
+            "duration_s": 74,
+            "target_pct_ftp": 1.14,
+            "target_watts": 91,
+            "target_cadence_rpm": 30,
+            "target_level": 7,
+            "est_kcal": 8.8,
+            "target_split_500m_s": 156.7
+          },
+          {
+            "name": "Easy Paddle",
+            "kind": "recovery",
+            "duration_s": 81,
+            "target_pct_ftp": 0.64,
+            "target_watts": 51,
+            "target_cadence_rpm": 19,
+            "target_level": 1,
+            "est_kcal": 6.1,
+            "target_split_500m_s": 190.0
+          },
+          {
+            "name": "Negative Split",
+            "kind": "work",
+            "duration_s": 149,
+            "target_pct_ftp": 0.96,
+            "target_watts": 77,
+            "target_cadence_rpm": 26,
+            "target_level": 5,
+            "est_kcal": 15.4,
+            "target_split_500m_s": 165.7
+          },
+          {
+            "name": "Final Cruise",
+            "kind": "steady",
+            "duration_s": 162,
+            "target_pct_ftp": 0.8,
+            "target_watts": 64,
+            "target_cadence_rpm": 22,
+            "target_level": 3,
+            "est_kcal": 14.5,
+            "target_split_500m_s": 176.2
+          },
+          {
+            "name": "Cool-Down",
+            "kind": "cooldown",
+            "duration_s": 181,
+            "target_pct_ftp": 0.55,
+            "target_watts": 44,
+            "target_cadence_rpm": 18,
+            "target_level": 1,
+            "est_kcal": 12.4,
+            "target_split_500m_s": 199.6
+          }
+        ]
+      }
+    }
+  ]
 }

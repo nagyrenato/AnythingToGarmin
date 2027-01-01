@@ -94,8 +94,9 @@ fun SetupDrawer(
             modifier = Modifier.fillMaxWidth().border(0.5.dp, Color.White.copy(alpha = 0.1f)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.activityMode == ActivityMode.BIKE) {
-                DrawerTabBtn("Route", activeTab == DrawerTab.ROUTE, Modifier.weight(1f)) { onSelectTab(DrawerTab.ROUTE) }
+            if (state.activityMode == ActivityMode.BIKE || state.activityMode == ActivityMode.ROW) {
+                val tabLbl = if (state.activityMode == ActivityMode.ROW) "Row Workout" else if (state.bikeSubmode == "workout") "Workout" else "Route"
+                DrawerTabBtn(tabLbl, activeTab == DrawerTab.ROUTE, Modifier.weight(1f)) { onSelectTab(DrawerTab.ROUTE) }
             }
             DrawerTabBtn("Devices & Fit", activeTab == DrawerTab.DEVICES, Modifier.weight(1f)) { onSelectTab(DrawerTab.DEVICES) }
             val histLbl = if (state.unsyncedCount > 0) "History (${state.unsyncedCount})" else "History"
@@ -118,7 +119,9 @@ fun SetupDrawer(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (activeTab) {
-                DrawerTab.ROUTE -> RouteBuilderPanel(
+                DrawerTab.ROUTE -> if (state.activityMode == ActivityMode.ROW) {
+                    RowWorkoutBuilderPanel(state = state, controller = controller, onToast = onToast)
+                } else RouteBuilderPanel(
                     state = state,
                     controller = controller,
                     buildMode = buildMode,
@@ -154,6 +157,94 @@ fun SetupDrawer(
             onDismiss = { showGarminLogin = false },
             onToast = onToast,
         )
+    }
+}
+
+@Composable
+private fun RowWorkoutBuilderPanel(
+    state: WorkoutUiSnapshot,
+    controller: WorkoutController,
+    onToast: (String) -> Unit,
+) {
+    var durText by remember { mutableStateOf("25") }
+    var kcalText by remember { mutableStateOf("") }
+    var intensity by remember { mutableStateOf("moderate") }
+    var style by remember { mutableStateOf("mixed") }
+
+    SectionTitle("Row Mode")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SmallBtn("Free Row", primary = state.rowSubmode == "free", modifier = Modifier.weight(1f)) {
+            controller.setRowSubmode("free")?.let(onToast)
+        }
+        SmallBtn("Workout", primary = state.rowSubmode == "workout", modifier = Modifier.weight(1f)) {
+            controller.setRowSubmode("workout")?.let(onToast)
+        }
+    }
+
+    if (state.rowSubmode == "workout") {
+        Text(
+            "Set time, intensity, and optional target calories for a structured rowing routine (target /500m split, SPM, watts, level 1–15).",
+            color = Color(0xFF94A3B8), fontSize = 11.sp, lineHeight = 14.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NumericField("Time (min)", durText, Modifier.weight(1f)) { durText = it }
+            NumericField("Target kcal", kcalText, Modifier.weight(1f)) { kcalText = it }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf(15, 20, 30, 45).forEach { m ->
+                SmallBtn("${m}m", modifier = Modifier.weight(1f)) { durText = m.toString() }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("easy" to "Easy", "moderate" to "Tempo", "hard" to "Hard", "intervals" to "HIIT").forEach { (k, lbl) ->
+                SmallBtn(lbl, primary = intensity == k, modifier = Modifier.weight(1f)) { intensity = k }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf("mixed" to "Mix", "pyramid" to "Pyramid", "ramps" to "Ladder", "surges" to "Surges", "classic" to "Classic").forEach { (k, lbl) ->
+                SmallBtn(lbl, primary = style == k, modifier = Modifier.weight(1f)) { style = k }
+            }
+        }
+        SmallBtn("Generate Rowing Routine", primary = true, modifier = Modifier.fillMaxWidth()) {
+            val dur = durText.toIntOrNull() ?: 25
+            val tgt = kcalText.toIntOrNull()?.takeIf { it > 0 }
+            controller.generateRowWorkout(dur, intensity, tgt, style)
+                .onSuccess { onToast("Row routine ready: ${it.name} (~${it.estKcal} kcal)") }
+                .onFailure { onToast(it.message ?: "Failed to generate routine") }
+        }
+
+        state.rowStructuredWorkout?.let { wo ->
+            Text(
+                "${wo.name} · ${wo.steps.size} blocks · Avg ${wo.avgTargetWatts}W · ~${wo.estKcal} kcal",
+                color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+            )
+            if (wo.note.isNotBlank()) {
+                Text(wo.note, color = Color(0xFFFDE68A), fontSize = 10.sp, lineHeight = 13.sp)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                wo.steps.forEach { st ->
+                    val col = when (st.kind) {
+                        "work" -> Color(0xFFF59E0B)
+                        "steady" -> Color(0xFF22C55E)
+                        "warmup" -> Color(0xFF38BDF8)
+                        else -> Color(0xFF94A3B8)
+                    }
+                    val spl = st.targetSplit500mS?.let { formatTime(it) } ?: "--:--"
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.White.copy(alpha = 0.05f))
+                            .border(1.dp, col.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(st.name, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text("${formatTime(st.durationS.toDouble())} · ${st.targetWatts}W · $spl · L${st.targetLevel}", color = Color(0xFFCBD5E1), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -201,37 +292,120 @@ private fun RouteBuilderPanel(
     var roundTrip by remember { mutableStateOf(false) }
     var distKmTxt by remember { mutableStateOf("20") }
     var distStyle by remember { mutableStateOf("loop") }
+    var woMinTxt by remember { mutableStateOf("40") }
+    var woKcalTxt by remember { mutableStateOf("") }
+    var woIntensity by remember { mutableStateOf("moderate") }
+    var woStyle by remember { mutableStateOf("mixed") }
     var busy by remember { mutableStateOf(false) }
 
-    SectionTitle("Search Location")
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = { searchQuery = it },
-            placeholder = { Text("City, climb...", fontSize = 12.sp) },
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
-        SmallBtn("Go") {
-            if (searchQuery.isNotBlank()) {
-                scope.launch { searchResults = controller.geocode(searchQuery) }
+    SectionTitle("Bike Mode")
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        SmallBtn("A → B", primary = buildMode == "p2p", modifier = Modifier.weight(1f)) {
+            onBuildModeChange("p2p")
+            controller.setBikeSubmode("route")?.let(onToast)
+        }
+        SmallBtn("Distance", primary = buildMode == "distance", modifier = Modifier.weight(1f)) {
+            onBuildModeChange("distance")
+            controller.setBikeSubmode("route")?.let(onToast)
+        }
+        SmallBtn("Workout", primary = buildMode == "workout", modifier = Modifier.weight(1f)) {
+            onBuildModeChange("workout")
+            controller.setBikeSubmode("workout")?.let(onToast)
+        }
+    }
+
+    if (buildMode != "workout") {
+        SectionTitle("Search Location")
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("City, climb...", fontSize = 12.sp) },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            SmallBtn("Go") {
+                if (searchQuery.isNotBlank()) {
+                    scope.launch { searchResults = controller.geocode(searchQuery) }
+                }
+            }
+        }
+        for (item in searchResults) {
+            ListCard(item.name.take(48), "Go") {
+                onFlyTo(item.lat, item.lon)
+                searchResults = emptyList()
             }
         }
     }
-    for (item in searchResults) {
-        ListCard(item.name.take(48), "Go") {
-            onFlyTo(item.lat, item.lon)
-            searchResults = emptyList()
+
+    if (buildMode == "workout") {
+        Text("Set time, intensity & optional target kcal for an auto-resistance routine.", color = Color(0xFF94A3B8), fontSize = 11.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedTextField(
+                value = woMinTxt,
+                onValueChange = { woMinTxt = it },
+                label = { Text("Time (min)", fontSize = 10.sp) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = woKcalTxt,
+                onValueChange = { woKcalTxt = it },
+                label = { Text("Target kcal", fontSize = 10.sp) },
+                placeholder = { Text("Auto", fontSize = 11.sp) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
         }
-    }
-
-    SectionTitle("Route Mode")
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SmallBtn("A → B Points", primary = buildMode == "p2p", modifier = Modifier.weight(1f)) { onBuildModeChange("p2p") }
-        SmallBtn("By Distance", primary = buildMode == "distance", modifier = Modifier.weight(1f)) { onBuildModeChange("distance") }
-    }
-
-    if (buildMode == "p2p") {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (m in listOf(20, 30, 45, 60)) {
+                SmallBtn("${m}m", modifier = Modifier.weight(1f)) { woMinTxt = m.toString() }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((k, lbl) in listOf("easy" to "Easy", "moderate" to "Mod", "hard" to "Hard", "intervals" to "HIIT")) {
+                SmallBtn(lbl, primary = woIntensity == k, modifier = Modifier.weight(1f)) { woIntensity = k }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((k, lbl) in listOf("mixed" to "Mix", "pyramid" to "Pyramid", "ramps" to "Ramps", "surges" to "Surges", "classic" to "Classic")) {
+                SmallBtn(lbl, primary = woStyle == k, modifier = Modifier.weight(1f)) { woStyle = k }
+            }
+        }
+        SmallBtn("Generate Routine", primary = true, modifier = Modifier.fillMaxWidth()) {
+            val mins = woMinTxt.toIntOrNull() ?: 40
+            val kcal = woKcalTxt.trim().toIntOrNull()?.takeIf { it > 0 }
+            val res = controller.generateWorkout(mins, woIntensity, kcal, woStyle)
+            res.onSuccess { onToast("Routine ready: ${it.name} (~${it.estKcal} kcal)") }
+                .onFailure { onToast(it.message ?: "Failed") }
+        }
+        state.structuredWorkout?.let { wo ->
+            Text(
+                "${wo.name} · ${wo.steps.size} blocks · Avg ${wo.avgTargetWatts}W · ~${wo.estKcal} kcal · TSS ${wo.estTss.roundToInt()}",
+                color = Color(0xFFCBD5E1),
+                fontSize = 11.sp,
+            )
+            if (wo.note.isNotBlank()) {
+                Text(wo.note, color = Color(0xFFFDE68A), fontSize = 11.sp)
+            }
+            for (st in wo.steps) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.White.copy(alpha = 0.05f))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(st.name, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("${formatTime(st.durationS.toDouble())} · ${st.targetWatts}W · L${st.targetLevel}", color = Color(0xFF94A3B8), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+                }
+            }
+        }
+    } else if (buildMode == "p2p") {
         Text("Tap map to add points (Start, via, End).", color = Color(0xFF94A3B8), fontSize = 11.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${waypoints.size} point(s)", color = Color(0xFFCBD5E1), fontSize = 12.sp, modifier = Modifier.weight(1f))
@@ -297,6 +471,7 @@ private fun RouteBuilderPanel(
         }
     }
 
+    if (buildMode != "workout") {
     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
     SectionTitle("Current & Saved Routes")
     val curR = state.route
@@ -332,6 +507,7 @@ private fun RouteBuilderPanel(
             Text("${"%.1f".format(r.distanceKm)}km +${r.ascentM}m", color = Color(0xFF94A3B8), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 6.dp))
             Text("✕", color = Color(0xFFFCA5A5), fontSize = 11.sp, modifier = Modifier.clickable { controller.deleteSavedRoute(r.filename) }.padding(4.dp))
         }
+    }
     }
 }
 
@@ -414,6 +590,18 @@ private fun DevicesAndSettingsPanel(
         }
         NumericField("Max Lvl", s.maxLevel.toString(), Modifier.weight(1f)) { v ->
             v.toIntOrNull()?.let { d -> controller.updateSettings { it.copy(maxLevel = d) } }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        SmallBtn(
+            if (s.rowAutoResistance) "Rower Auto-Res (exp.): ON" else "Rower Auto-Res (exp.): OFF",
+            primary = s.rowAutoResistance,
+            modifier = Modifier.weight(1.4f),
+        ) {
+            controller.updateSettings { it.copy(rowAutoResistance = !it.rowAutoResistance) }
+        }
+        NumericField("Row Base Lvl", s.rowBaseLevel.toString(), Modifier.weight(1f)) { v ->
+            v.toIntOrNull()?.let { d -> controller.updateSettings { it.copy(rowBaseLevel = d) } }
         }
     }
 

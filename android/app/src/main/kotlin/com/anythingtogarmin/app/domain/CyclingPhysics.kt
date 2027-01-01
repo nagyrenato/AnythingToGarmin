@@ -37,6 +37,8 @@ data class RiderSettings(
     val gradeSensitivity: Double = 1.0,
     val minLevel: Int = 1,
     val maxLevel: Int = 32,
+    val rowBaseLevel: Int = 1,
+    val rowAutoResistance: Boolean = false,
     val autoLapKm: Double = 0.0,
     val autoStart: Boolean = true,
     val autoPause: Boolean = true,
@@ -73,6 +75,7 @@ data class RiderSettings(
         gradeSensitivity = gradeSensitivity.coerceIn(0.0, 5.0),
         minLevel = minLevel.coerceIn(1, 32),
         maxLevel = maxLevel.coerceIn(1, 32),
+        rowBaseLevel = rowBaseLevel.coerceIn(1, 15),
         autoLapKm = autoLapKm.coerceIn(0.0, 200.0),
         autoPauseDelayS = autoPauseDelayS.coerceIn(3, 60),
     )

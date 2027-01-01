@@ -9,6 +9,7 @@ import com.anythingtogarmin.app.domain.CyclingPhysics
 import com.anythingtogarmin.app.domain.NativeCounterTracker
 import com.anythingtogarmin.app.domain.Physiology
 import com.anythingtogarmin.app.domain.RiderSettings
+import com.anythingtogarmin.app.domain.StructuredWorkoutGenerator
 import com.anythingtogarmin.app.fit.CyclingRecordSample
 import com.anythingtogarmin.app.fit.CyclingSessionSummary
 import com.anythingtogarmin.app.fit.FitEncoder
@@ -248,5 +249,121 @@ class PythonParityTest {
         val s50 = RiderSettings(difficultyPct = 50.0, baseLevel = 18, gradeSensitivity = 1.0)
         // -10% * 0.5 = -5% effective -> * 0.6 = -3 -> 15.0
         assertEquals(15.0, CyclingPhysics.desiredResistanceLevel(-10.0, s50).second, 1e-6)
+    }
+
+    @Test
+    fun structuredWorkoutMatchesPythonExactly() {
+        val fixtures = loadFixtures().getJSONArray("structured_workouts")
+        val settings = RiderSettings(
+            weightKg = 85.0, heightCm = 188.0, age = 32, sex = "male",
+            ftpWatts = 230, baseLevel = 18, minLevel = 1, maxLevel = 32,
+        )
+        for (i in 0 until fixtures.length()) {
+            val row = fixtures.getJSONObject(i)
+            val exp = row.getJSONObject("expected")
+            val tKcal = if (row.isNull("target_kcal")) null else row.getInt("target_kcal")
+            val actual = StructuredWorkoutGenerator.generate(
+                row.getInt("duration_min"),
+                row.getString("intensity"),
+                tKcal,
+                settings,
+            )
+            assertEquals("Name mismatch $i", exp.getString("name"), actual.name)
+            assertEquals("Duration mismatch $i", exp.getInt("duration_s"), actual.durationS)
+            assertEquals("Duration sum mismatch $i", actual.durationS, actual.steps.sumOf { it.durationS })
+            assertEquals("Est kcal mismatch $i", exp.getInt("est_kcal"), actual.estKcal)
+            assertEquals("Avg watts mismatch $i", exp.getInt("avg_target_watts"), actual.avgTargetWatts)
+            assertEquals("TSS mismatch $i", exp.getDouble("est_tss"), actual.estTss, 0.2)
+            assertEquals("Note mismatch $i", exp.getString("note"), actual.note)
+            val expSteps = exp.getJSONArray("steps")
+            assertEquals("Step count mismatch $i", expSteps.length(), actual.steps.size)
+            for (j in 0 until expSteps.length()) {
+                val es = expSteps.getJSONObject(j)
+                val ac = actual.steps[j]
+                assertEquals("Step $i/$j name", es.getString("name"), ac.name)
+                assertEquals("Step $i/$j dur", es.getInt("duration_s"), ac.durationS)
+                assertEquals("Step $i/$j watts", es.getInt("target_watts"), ac.targetWatts)
+                assertEquals("Step $i/$j level", es.getInt("target_level"), ac.targetLevel)
+            }
+        }
+    }
+
+    @Test
+    fun rowingWorkoutMatchesPythonExactly() {
+        val fixtures = loadFixtures().getJSONArray("rowing_workouts")
+        val settings = RiderSettings(
+            weightKg = 85.0, heightCm = 188.0, age = 32, sex = "male",
+            rowBaseLevel = 1,
+        )
+        for (i in 0 until fixtures.length()) {
+            val row = fixtures.getJSONObject(i)
+            val exp = row.getJSONObject("expected")
+            val tKcal = if (row.isNull("target_kcal")) null else row.getInt("target_kcal")
+            val actual = StructuredWorkoutGenerator.generateRowing(
+                row.getInt("duration_min"),
+                row.getString("intensity"),
+                tKcal,
+                settings,
+            )
+            assertEquals("Row name $i", exp.getString("name"), actual.name)
+            assertEquals("Row dur $i", exp.getInt("duration_s"), actual.durationS)
+            assertEquals("Row dur sum $i", actual.durationS, actual.steps.sumOf { it.durationS })
+            assertEquals("Row kcal $i", exp.getInt("est_kcal"), actual.estKcal)
+            assertEquals("Row avgW $i", exp.getInt("avg_target_watts"), actual.avgTargetWatts)
+            assertEquals("Row TSS $i", exp.getDouble("est_tss"), actual.estTss, 0.2)
+            assertEquals("Row note $i", exp.getString("note"), actual.note)
+            val expSteps = exp.getJSONArray("steps")
+            assertEquals("Row steps $i", expSteps.length(), actual.steps.size)
+            for (j in 0 until expSteps.length()) {
+                val es = expSteps.getJSONObject(j)
+                val ac = actual.steps[j]
+                assertEquals("Row step $i/$j name", es.getString("name"), ac.name)
+                assertEquals("Row step $i/$j dur", es.getInt("duration_s"), ac.durationS)
+                assertEquals("Row step $i/$j watts", es.getInt("target_watts"), ac.targetWatts)
+                assertEquals("Row step $i/$j spm", es.getInt("target_cadence_rpm"), ac.targetCadenceRpm)
+                assertEquals("Row step $i/$j level", es.getInt("target_level"), ac.targetLevel)
+                assertEquals("Row step $i/$j split", es.getDouble("target_split_500m_s"), ac.targetSplit500mS ?: -1.0, 0.2)
+            }
+        }
+    }
+
+    @Test
+    fun playfulWorkoutStylesMatchPythonExactly() {
+        val fixtures = loadFixtures().getJSONArray("playful_workouts")
+        val bikeSettings = RiderSettings(
+            weightKg = 85.0, heightCm = 188.0, age = 32, sex = "male",
+            ftpWatts = 230, baseLevel = 18, minLevel = 1, maxLevel = 32,
+        )
+        val rowSettings = RiderSettings(
+            weightKg = 85.0, heightCm = 188.0, age = 32, sex = "male",
+            rowBaseLevel = 1,
+        )
+        for (i in 0 until fixtures.length()) {
+            val row = fixtures.getJSONObject(i)
+            val exp = row.getJSONObject("expected")
+            val kind = row.getString("kind")
+            val style = row.getString("style")
+            val tKcal = if (row.isNull("target_kcal")) null else row.getInt("target_kcal")
+            val actual = if (kind == "bike") {
+                StructuredWorkoutGenerator.generate(row.getInt("duration_min"), row.getString("intensity"), tKcal, bikeSettings, style)
+            } else {
+                StructuredWorkoutGenerator.generateRowing(row.getInt("duration_min"), row.getString("intensity"), tKcal, rowSettings, style)
+            }
+            assertEquals("Playful name $i", exp.getString("name"), actual.name)
+            assertEquals("Playful dur $i", exp.getInt("duration_s"), actual.durationS)
+            assertEquals("Playful dur sum $i", actual.durationS, actual.steps.sumOf { it.durationS })
+            assertEquals("Playful kcal $i", exp.getInt("est_kcal"), actual.estKcal)
+            assertEquals("Playful avgW $i", exp.getInt("avg_target_watts"), actual.avgTargetWatts)
+            val expSteps = exp.getJSONArray("steps")
+            assertEquals("Playful steps $i", expSteps.length(), actual.steps.size)
+            for (j in 0 until expSteps.length()) {
+                val es = expSteps.getJSONObject(j)
+                val ac = actual.steps[j]
+                assertEquals("Playful $i/$j name", es.getString("name"), ac.name)
+                assertEquals("Playful $i/$j dur", es.getInt("duration_s"), ac.durationS)
+                assertEquals("Playful $i/$j watts", es.getInt("target_watts"), ac.targetWatts)
+                assertEquals("Playful $i/$j level", es.getInt("target_level"), ac.targetLevel)
+            }
+        }
     }
 }

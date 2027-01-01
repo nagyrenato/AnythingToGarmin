@@ -525,7 +525,7 @@ class DualBleManager(
             lastSentLevel = -1
             lastSentGrade = -999.0
             lastWriteTs = 0.0
-            if (ftmsCpChar != null && getMode() in listOf(ActivityMode.BIKE, ActivityMode.WALK)) {
+            if (ftmsCpChar != null && (getMode() in listOf(ActivityMode.BIKE, ActivityMode.WALK) || (getMode() == ActivityMode.ROW && getSettings().rowAutoResistance))) {
                 writeFtms(byteArrayOf(0x00)) // Request Control
                 scope.launch { delay(300L); writeFtms(byteArrayOf(0x07)) } // Start/Resume
             }
@@ -783,6 +783,41 @@ class DualBleManager(
                     if (ftmsCpChar != null) {
                         writeFtms(FtmsParsers.buildFtmsTargetLevelPayload(clamped, bikeTel.resIsTenths))
                     }
+                }
+            }
+        }
+        return true
+    }
+
+    fun requestRowerControl() {
+        if (getMode() != ActivityMode.ROW || !getSettings().rowAutoResistance) return
+        if (!eqGattReady) return
+        lastSentLevel = -1
+        if (ftmsCpChar != null) {
+            writeFtms(byteArrayOf(0x00))
+            scope.launch { delay(300L); writeFtms(byteArrayOf(0x07)) }
+        }
+    }
+
+    /**
+     * Experimental rower resistance write (FTMS 0x04 / Domyos 0xF0 0xAD).
+     * Strictly no-op unless rowAutoResistance is explicitly enabled in settings.
+     */
+    fun applyRowerResistance(targetLevel: Int, maxLevel: Int = 15, force: Boolean = false): Boolean {
+        if (getMode() != ActivityMode.ROW || !getSettings().rowAutoResistance) return false
+        if (!eqGattReady) return false
+        val clamped = targetLevel.coerceIn(1, maxLevel)
+        val nowS = System.currentTimeMillis() / 1000.0
+        if (!force && ((nowS - lastWriteTs) < 4.0 || clamped == lastSentLevel)) return false
+        lastWriteTs = nowS
+        lastSentLevel = clamped
+        scope.launch {
+            writeMutex.withLock {
+                if (propWriteChar != null) {
+                    writeDomyosFrame(FtmsParsers.buildDomyos23ByteAdFrame(clamped))
+                }
+                if (ftmsCpChar != null) {
+                    writeFtms(FtmsParsers.buildFtmsTargetLevelPayload(clamped, bikeTel.resIsTenths))
                 }
             }
         }
